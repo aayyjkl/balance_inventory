@@ -1,27 +1,55 @@
 import csv
 from django.http import HttpResponse
 from django.utils.http import content_disposition_header
+from django.utils.dateparse import parse_date
 from django.shortcuts import render, get_object_or_404, redirect
-from django.db.models import Sum
+from django.db.models import Sum, F
+from django.db.models.functions import Greatest
 from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.db import transaction
 from .models import Equipment, Event, EventEquipment
 import openpyxl
 from openpyxl.styles import Font, PatternFill, Alignment
 
+
+def _event_wizard_data(post_data):
+    return {
+        'event_id': post_data.get('event_id', '').strip(),
+        'name': post_data.get('name', '').strip(),
+        'location': post_data.get('location', '').strip(),
+        'date': post_data.get('date', ''),
+        'return_date': post_data.get('return_date', ''),
+        'manager': post_data.get('manager', '').strip(),
+    }
+
+
+def _render_event_form_error(request, message, post_data, existing_ids):
+    messages.error(request, message)
+    return render(request, 'event_manage.html', {
+        'wizard_data': _event_wizard_data(post_data),
+        'existing_ids': existing_ids,
+    })
+
 def auto_heal_inventory():
-    for eq in Equipment.objects.all():
-        records = EventEquipment.objects.filter(equipment=eq)
-        unreturned = 0
-        for r in records:
-            diff = r.checkout_qty - r.checkin_qty
-            if diff > 0:
-                unreturned += diff
-        real_available = eq.total_quantity - unreturned
-        if real_available < 0:
-            real_available = 0
+    # 計算每台器材未歸還的數量
+    unreturned_stats = EventEquipment.objects.values('equipment_id').annotate(
+        unreturned=Sum(Greatest(F('checkout_qty') - F('checkin_qty'), 0))
+    )
+    unreturned_map = {r['equipment_id']: r['unreturned'] or 0 for r in unreturned_stats}
+    
+    equipments = Equipment.objects.all()
+    to_update = []
+    
+    for eq in equipments:
+        unreturned = unreturned_map.get(eq.id, 0)
+        real_available = max(eq.total_quantity - unreturned, 0)
         if eq.available_qty != real_available:
             eq.available_qty = real_available
-            eq.save(update_fields=['available_qty'])
+            to_update.append(eq)
+            
+    if to_update:
+        Equipment.objects.bulk_update(to_update, ['available_qty'])
 
 # ==========================================
 # 1. 主控台 Dashboard
@@ -63,31 +91,55 @@ def equipment_list(request):
 # ==========================================
 # 3. 建立新活動
 # ==========================================
+@login_required
 def event_new(request):
     existing_ids = list(Event.objects.values_list('event_id', flat=True))
     if request.method == 'POST':
-        input_event_id = request.POST.get('event_id').strip()
+        form_data = _event_wizard_data(request.POST)
+        input_event_id = form_data['event_id']
+        date_obj = parse_date(form_data['date'])
+        return_date_obj = parse_date(form_data['return_date'])
+
+        if not input_event_id or not form_data['name'] or not form_data['location'] or not form_data['manager']:
+            return _render_event_form_error(
+                request,
+                '❌ 建立失敗：請把所有必填欄位填完整。',
+                request.POST,
+                existing_ids,
+            )
+
+        if not date_obj or not return_date_obj:
+            return _render_event_form_error(
+                request,
+                '❌ 建立失敗：日期格式不正確。',
+                request.POST,
+                existing_ids,
+            )
+        
+        # 💡 防呆：預定返場日期不能早於出場日期 (後端驗證)
+        if return_date_obj < date_obj:
+            return _render_event_form_error(
+                request,
+                '❌ 建立失敗：預定返場日期不能早於出場日期！',
+                request.POST,
+                existing_ids,
+            )
+
         if Event.objects.filter(event_id=input_event_id).exists():
-            messages.error(request, f'❌ 建立失敗：活動編號「{input_event_id}」已存在！')
-            return render(request, 'event_manage.html', {
-                'wizard_data': {
-                    'event_id': input_event_id, 
-                    'name': request.POST.get('name'),
-                    'location': request.POST.get('location'), # 💡 記錄地點
-                    'date': request.POST.get('date'), 
-                    'return_date': request.POST.get('return_date'),
-                    'manager': request.POST.get('manager'),
-                },
-                'existing_ids': existing_ids
-            })
+            return _render_event_form_error(
+                request,
+                f'❌ 建立失敗：活動編號「{input_event_id}」已存在！',
+                request.POST,
+                existing_ids,
+            )
 
         event = Event.objects.create(
             event_id=input_event_id, 
-            name=request.POST.get('name'), 
-            location=request.POST.get('location'), # 💡 存入地點
-            date=request.POST.get('date'), 
-            return_date=request.POST.get('return_date'), 
-            manager=request.POST.get('manager')
+            name=form_data['name'], 
+            location=form_data['location'], # 💡 存入地點
+            date=date_obj, 
+            return_date=return_date_obj, 
+            manager=form_data['manager']
         )
         if request.POST.get('redirect_to') == 'dashboard':
             messages.success(request, f'✔️ 活動「{event.name}」已成功建立！')
@@ -101,17 +153,35 @@ def event_new(request):
 # ==========================================
 # 4. 活動進出場管理
 # ==========================================
+@login_required
 def event_manage(request, event_id):
     event = get_object_or_404(Event, event_id=event_id)
     existing_ids = list(Event.objects.exclude(event_id=event_id).values_list('event_id', flat=True))
     if request.method == 'POST':
         action = request.POST.get('action')
         if action == 'save_event':
-            event.name = request.POST.get('name')
-            event.location = request.POST.get('location') # 💡 儲存變更的地點
-            event.date = request.POST.get('date')
-            event.return_date = request.POST.get('return_date')
-            event.manager = request.POST.get('manager')
+            form_data = _event_wizard_data(request.POST)
+            date_obj = parse_date(form_data['date'])
+            return_date_obj = parse_date(form_data['return_date'])
+
+            if not form_data['name'] or not form_data['location'] or not form_data['manager']:
+                messages.error(request, '❌ 儲存失敗：請把所有必填欄位填完整。')
+                return redirect('event_manage', event_id=event.event_id)
+
+            if not date_obj or not return_date_obj:
+                messages.error(request, '❌ 儲存失敗：日期格式不正確。')
+                return redirect('event_manage', event_id=event.event_id)
+            
+            # 💡 防呆：預定返場日期不能早於出場日期 (後端驗證)
+            if return_date_obj < date_obj:
+                messages.error(request, '❌ 儲存失敗：預定返場日期不能早於出場日期！已恢復原設定。')
+                return redirect('event_manage', event_id=event.event_id)
+                
+            event.name = form_data['name']
+            event.location = form_data['location'] # 💡 儲存變更的地點
+            event.date = date_obj
+            event.return_date = return_date_obj
+            event.manager = form_data['manager']
             event.save()
             if request.POST.get('redirect_to') == 'dashboard':
                 messages.success(request, f'❗ 活動「{event.name}」資訊已變更')
@@ -122,42 +192,58 @@ def event_manage(request, event_id):
             
         elif action == 'add_equipment':
             eq_id = request.POST.get('equipment_id')
-            checkout_qty = int(request.POST.get('checkout_qty', 1))
-            equipment = get_object_or_404(Equipment, id=eq_id)
-            if equipment.available_qty >= checkout_qty:
-                record, created = EventEquipment.objects.get_or_create(
-                    event=event, equipment=equipment,
-                    defaults={'checkout_qty': checkout_qty, 'checkin_qty': 0, 'remark': ''}
-                )
-                if not created:
-                    record.checkout_qty += checkout_qty
-                    record.save()
-                equipment.available_qty -= checkout_qty
-                equipment.save()
-            else:
-                messages.error(request, f'加入失敗：{equipment.name} 當前可用庫存不足 ‼️')
+            try:
+                checkout_qty = int(request.POST.get('checkout_qty', 1))
+            except (TypeError, ValueError):
+                messages.error(request, '加入失敗：數量格式不正確。')
+                return redirect('event_manage', event_id=event.event_id)
+
+            if checkout_qty <= 0:
+                messages.error(request, '加入失敗：數量必須大於 0。')
+                return redirect('event_manage', event_id=event.event_id)
+
+            with transaction.atomic():
+                equipment = Equipment.objects.select_for_update().get(id=eq_id)
+                if equipment.available_qty >= checkout_qty:
+                    record, created = EventEquipment.objects.get_or_create(
+                        event=event, equipment=equipment,
+                        defaults={'checkout_qty': checkout_qty, 'checkin_qty': 0, 'remark': ''}
+                    )
+                    if not created:
+                        EventEquipment.objects.filter(id=record.id).update(checkout_qty=F('checkout_qty') + checkout_qty)
+                    equipment.available_qty = equipment.available_qty - checkout_qty
+                    equipment.save(update_fields=['available_qty'])
+                else:
+                    messages.error(request, f'加入失敗：{equipment.name} 當前可用庫存不足 ‼️')
                 
         elif action == 'update_row':
-            record = get_object_or_404(EventEquipment, id=request.POST.get('record_id'))
-            old_checkin = record.checkin_qty
-            new_checkin = int(request.POST.get('checkin_qty', 0))
-            if new_checkin > record.checkout_qty:
-                new_checkin = record.checkout_qty
-            diff = new_checkin - old_checkin
-            record.checkin_qty = new_checkin
-            record.remark = request.POST.get('remark', '')
-            record.save()
-            equipment = record.equipment
-            equipment.available_qty += diff
-            equipment.save()
+            with transaction.atomic():
+                record = EventEquipment.objects.select_for_update().select_related('equipment').get(id=request.POST.get('record_id'))
+                equipment = Equipment.objects.select_for_update().get(id=record.equipment_id)
+                old_checkin = record.checkin_qty
+                try:
+                    new_checkin = int(request.POST.get('checkin_qty', 0))
+                except (TypeError, ValueError):
+                    new_checkin = 0
+                if new_checkin > record.checkout_qty:
+                    new_checkin = record.checkout_qty
+                if new_checkin < 0:
+                    new_checkin = 0
+                diff = new_checkin - old_checkin
+                record.checkin_qty = new_checkin
+                record.remark = request.POST.get('remark', '')
+                record.save(update_fields=['checkin_qty', 'remark'])
+                equipment.available_qty = max(equipment.available_qty + diff, 0)
+                equipment.save(update_fields=['available_qty'])
             
         elif action == 'delete_record':
-            record = get_object_or_404(EventEquipment, id=request.POST.get('record_id'))
-            equipment = record.equipment
-            unreturned_qty = record.checkout_qty - record.checkin_qty
-            equipment.available_qty += unreturned_qty
-            equipment.save()
-            record.delete()
+            with transaction.atomic():
+                record = EventEquipment.objects.select_for_update().select_related('equipment').get(id=request.POST.get('record_id'))
+                equipment = Equipment.objects.select_for_update().get(id=record.equipment_id)
+                unreturned_qty = record.checkout_qty - record.checkin_qty
+                equipment.available_qty = max(equipment.available_qty + unreturned_qty, 0)
+                equipment.save(update_fields=['available_qty'])
+                record.delete()
             messages.warning(request, '✅ 已移除該器材項目，庫存已釋放') # 💡 字眼改為移除
             
         # 💡 新增：處理批量移除的後端邏輯
@@ -167,13 +253,14 @@ def event_manage(request, event_id):
                 # 取得選中的所有紀錄
                 records = EventEquipment.objects.filter(id__in=record_ids, event=event)
                 count = 0
-                for record in records:
-                    equipment = record.equipment
-                    unreturned_qty = record.checkout_qty - record.checkin_qty
-                    equipment.available_qty += unreturned_qty
-                    equipment.save()
-                    record.delete()
-                    count += 1
+                with transaction.atomic():
+                    for record in records:
+                        equipment = Equipment.objects.select_for_update().get(id=record.equipment_id)
+                        unreturned_qty = record.checkout_qty - record.checkin_qty
+                        equipment.available_qty = max(equipment.available_qty + unreturned_qty, 0)
+                        equipment.save(update_fields=['available_qty'])
+                        record.delete()
+                        count += 1
                 messages.warning(request, f'✅ 已成功批量移除 {count} 項器材，庫存已釋放')
 
         return redirect('event_manage', event_id=event.event_id)
@@ -195,7 +282,6 @@ def export_event_excel(request, event_id):
     response = HttpResponse(content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
     
     # 💡 修正：使用 Django 內建的 header 處理工具來支援中文檔名，防止變成「下載」
-    from django.utils.http import content_disposition_header
     filename = f"{event.event_id}_器材清冊.xlsx"
     response["Content-Disposition"] = content_disposition_header(
         as_attachment=True,

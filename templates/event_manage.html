@@ -25,7 +25,7 @@
                         <input type="text" id="event_id_input" name="event_id" class="form-control" placeholder="例：114B-L0106" 
                                value="{% if event %}{{ event.event_id }}{% else %}{{ wizard_data.event_id|default_if_none:'' }}{% endif %}" 
                                required {% if event %}readonly{% endif %}>
-                        <div id="duplicate-warning" class="text-danger small fw-bold mt-1" style="display: none;">
+                        <div id="duplicate-warning" class="text-danger small fw-bold mt-1 d-none">
                             <i class="bi bi-exclamation-triangle-fill"></i> 錯誤：此活動編號已存在，請更換編號！
                         </div>
                     </div>
@@ -106,6 +106,7 @@
                                     data-max="{{ eq.available_qty }}" 
                                     data-cat="{{ eq.category }}"
                                     data-name="{{ eq.name }} - {{ eq.brand_model }}"
+                                    data-img="{% if eq.images.first %}{{ eq.images.first.image.url }}{% else %}{% static 'img/default.jpg' %}{% endif %}"
                                     data-remark="{{ eq.remark|default_if_none:'無備註說明資訊。' }}">
                                 {{ eq.name }} - {{ eq.brand_model }} (可用庫存: {{ eq.available_qty }} {{ eq.unit }})
                             </option>
@@ -125,14 +126,27 @@
                     </div>
                 </form>
 
-                <div id="equipmentPreview" class="p-3 bg-light border border-secondary-subtle shadow-sm rounded-3 mt-3" style="display: none;">
-                    <div class="d-flex align-items-center mb-2">
-                        <div id="previewBadgeContainer" class="d-flex flex-wrap align-items-center me-2 gap-1"></div>
-                        <span id="previewName" class="fw-bold text-dark fs-5"></span>
-                    </div>
-                    <div class="text-secondary small mt-2 pt-2 border-top border-secondary-subtle">
-                        <div><i class="bi bi-chat-left-dots-fill text-muted me-1"></i> 備註：</div>
-                        <div id="previewRemark" class="mt-1 text-dark" style="white-space: pre-wrap; padding-left: 1.5rem;"></div>
+                <div id="equipmentPreview" class="p-3 bg-light border border-secondary-subtle shadow-sm rounded-3 mt-3 d-none">
+                    <div class="equipment-preview-layout">
+                        <!-- 標題區 -->
+                        <div class="equipment-preview-info">
+                            <div id="previewBadgeContainer" class="d-flex flex-wrap align-items-center gap-1 mb-2"></div>
+                            <div id="previewName" class="fw-bold text-dark fs-5 mb-2"></div>
+                        </div>
+
+                        <!-- 圖片區 -->
+                        <div class="equipment-preview-media">
+                            <div id="previewImgContainer" class="preview-img-container d-none">
+                                <img id="previewImg" src="" class="preview-img">
+                            </div>
+                        </div>
+
+                        <!-- 備註區 -->
+                        <div class="equipment-preview-remark text-secondary small">
+                            <hr class="mt-1 mb-2">
+                            <div class="mb-1"><i class="bi bi-chat-left-dots-fill text-muted me-1"></i> 備註：</div>
+                            <div id="previewRemark" class="mt-1 text-dark preview-remark">無備註說明資訊。</div>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -141,34 +155,32 @@
         <!-- 💡 新增：列表標題與批量移除按鈕 -->
         <div class="d-flex justify-content-between align-items-end mb-2 mt-4 px-2">
             <span class="fw-bold text-dark fs-5"><i class="bi bi-card-checklist"></i> 已新增的器材列表</span>
-            <button type="button" id="btnBatchRemove" class="btn btn-sm btn-danger fw-bold shadow-sm" style="display: none;">
+            <button type="button" id="btnBatchRemove" class="btn btn-sm btn-danger fw-bold shadow-sm d-none">
                 <i class="bi bi-trash-fill"></i> 批量移除
             </button>
         </div>
 
         <!-- 💡 新增：專門用來送出批量移除的隱藏表單 -->
-        <form id="batchRemoveForm" method="POST" style="display: none;">
+        <form id="batchRemoveForm" method="POST" class="d-none">
             {% csrf_token %}
             <input type="hidden" name="action" value="batch_delete_records">
         </form>
-
-        <div class="table-responsive bg-white shadow-sm rounded border">
 
         <div class="table-responsive bg-white shadow-sm rounded border">
             <table class="table table-hover align-middle mb-0">
                 <thead class="table-dark text-nowrap">
                     <tr>
                         <!-- 💡 新增：全選多選框 -->
-                        <th style="width: 40px;" class="text-center">
+                        <th class="text-center w-40px">
                             <input type="checkbox" class="form-check-input border-secondary" id="selectAllCb">
                         </th>
-                        <th style="min-width: 180px;">器材統稱 / 型號</th>
-                        <th style="min-width: 70px;">攜出</th>
-                        <th style="min-width: 90px;">點收返場</th>
-                        <th style="min-width: 200px;">備註</th>
-                        <th style="min-width: 90px;">狀態</th>
+                        <th class="minw-180">器材統稱 / 型號</th>
+                        <th class="minw-70">攜出</th>
+                        <th class="minw-90">點收返場</th>
+                        <th class="minw-200">備註</th>
+                        <th class="minw-90">狀態</th>
                         <!-- 💡 修改為移除 -->
-                        <th style="min-width: 70px;" class="text-center">移除</th>
+                        <th class="minw-70 text-center">移除</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -187,12 +199,11 @@
                             <input type="number" class="form-control form-control-sm row-q" data-id="{{ record.id }}" 
                                    value="{{ record.checkin_qty }}" min="0" max="{{ record.checkout_qty }}" 
                                    inputmode="numeric" pattern="[0-9]*" 
-                                   onchange="triggerRowSave({{ record.id }})">
+                                >
                         </td>
                         <td>
                             <textarea class="form-control form-control-sm row-r" data-id="{{ record.id }}" 
-                                      placeholder="輸入備註" rows="2" style="resize: vertical; line-height: 1.5;"
-                                      onchange="triggerRowSave({{ record.id }})">{{ record.remark|default_if_none:'' }}</textarea>
+                                   placeholder="輸入備註" rows="2">{{ record.remark|default_if_none:'' }}</textarea>
                         </td>
                         <td class="status-cell">
                             {% if record.checkout_qty <= record.checkin_qty %}
@@ -203,7 +214,7 @@
                         </td>
                         <td class="text-center">
                             <!-- 💡 修改確認提示與按鈕字眼 -->
-                            <form method="POST" onsubmit="return confirm('確定移除此項目嗎');" class="m-0">
+                            <form method="POST" class="m-0 js-confirm-remove">
                                 {% csrf_token %}
                                 <input type="hidden" name="action" value="delete_record">
                                 <input type="hidden" name="record_id" value="{{ record.id }}">
@@ -224,9 +235,10 @@
     </div>
 </div>
 
+{{ existing_ids|json_script:"existing-ids-data" }}
 <script>
 document.addEventListener('DOMContentLoaded', function() {
-    const existingIds = {{ existing_ids|safe|default:"[]" }};
+    const existingIds = JSON.parse(document.getElementById('existing-ids-data').textContent || "[]");
     const eventIdInput = document.getElementById('event_id_input');
     const duplicateWarning = document.getElementById('duplicate-warning');
     const btnSave = document.getElementById('btn-save');
@@ -245,6 +257,40 @@ document.addEventListener('DOMContentLoaded', function() {
     const previewName = document.getElementById('previewName');
     const previewRemark = document.getElementById('previewRemark');
     const dynamicQtyInput = document.getElementById('qtyInput');
+
+    // 💡 防呆：即時檢查活動編號是否重複
+    if (eventIdInput) {
+        eventIdInput.addEventListener('input', function() {
+            if (existingIds.includes(this.value.trim())) {
+                if (duplicateWarning) duplicateWarning.classList.remove('d-none');
+                if (btnSave) btnSave.disabled = true;
+                if (btnSaveHome) btnSaveHome.disabled = true;
+            } else {
+                if (duplicateWarning) duplicateWarning.classList.add('d-none');
+                if (btnSave) btnSave.disabled = false;
+                if (btnSaveHome) btnSaveHome.disabled = false;
+            }
+        });
+    }
+
+    // 💡 防呆：預定返場日期不能早於出場日期，並自動帶入出場日
+    if (dateOutElem && dateInElem) {
+        dateOutElem.addEventListener('change', function() {
+            if (dateOutElem.value) {
+                // 當選擇出場日期後，自動補上返場日期(同出場日)
+                dateInElem.value = dateOutElem.value;
+            }
+        });
+        
+        dateInElem.addEventListener('change', function() {
+            if (dateOutElem.value && dateInElem.value) {
+                if (dateInElem.value < dateOutElem.value) {
+                    alert('預定返場日期不能早於出場日期！已自動為您校正為同日。');
+                    dateInElem.value = dateOutElem.value;
+                }
+            }
+        });
+    }
 
     if (eqSelect) {
         let options = Array.from(eqSelect.options);
@@ -286,7 +332,13 @@ document.addEventListener('DOMContentLoaded', function() {
             const optCatStr = opt.getAttribute('data-cat') || '';
             const optNameStr = (opt.getAttribute('data-name') || '').toLowerCase();
             
-            const passCat = isAll || activeCats.some(cat => optCatStr.includes(cat));
+            const itemCats = optCatStr
+                .replace(/[\[\]'\"]/g, '')
+                .split(',')
+                .map(cat => cat.trim())
+                .filter(Boolean);
+
+            const passCat = isAll || activeCats.every(cat => itemCats.includes(cat));
             const passKeyword = keyword === '' || optNameStr.includes(keyword);
 
             if (passCat && passKeyword) {
@@ -301,7 +353,7 @@ document.addEventListener('DOMContentLoaded', function() {
             dynamicQtyInput.value = '';
             dynamicQtyInput.max = '';
         }
-        if (previewBox) previewBox.style.display = 'none';
+        if (previewBox) previewBox.classList.add('d-none');
     }
 
     if (eqSearchInput) {
@@ -322,10 +374,9 @@ document.addEventListener('DOMContentLoaded', function() {
                 } else {
                     this.classList.toggle('active');
                     const activeSpecifics = specificBtns.filter(b => b.classList.contains('active'));
-                    if (activeSpecifics.length === 0 || activeSpecifics.length === specificBtns.length) {
+                    if (activeSpecifics.length === 0) {
                         btnAll.classList.add('active', 'btn-dark');
                         btnAll.classList.remove('btn-outline-dark');
-                        specificBtns.forEach(b => b.classList.remove('active'));
                     } else {
                         btnAll.classList.remove('active', 'btn-dark');
                         btnAll.classList.add('btn-outline-dark');
@@ -340,7 +391,7 @@ document.addEventListener('DOMContentLoaded', function() {
         eqSelect.addEventListener('change', function() {
             const selectedOpt = this.options[this.selectedIndex];
             if (this.value === "") {
-                if (previewBox) previewBox.style.display = 'none';
+                if (previewBox) previewBox.classList.add('d-none');
                 if (dynamicQtyInput) { 
                     dynamicQtyInput.max = ''; 
                     dynamicQtyInput.value = ''; 
@@ -352,9 +403,19 @@ document.addEventListener('DOMContentLoaded', function() {
             const name = selectedOpt.getAttribute('data-name') || '';
             const remark = selectedOpt.getAttribute('data-remark') || '無備註說明資訊。';
             const maxQty = selectedOpt.getAttribute('data-max') || '';
+            const imgUrl = selectedOpt.getAttribute('data-img') || '';
             
             if (previewName) previewName.innerText = name;
             if (previewRemark) previewRemark.innerText = remark;
+            
+            const imgContainer = document.getElementById('previewImgContainer');
+            const previewImg = document.getElementById('previewImg');
+            if (imgUrl && imgContainer && previewImg) {
+                previewImg.src = imgUrl;
+                imgContainer.classList.remove('d-none');
+            } else if (imgContainer) {
+                imgContainer.classList.add('d-none');
+            }
             
             if (previewBadgeContainer) {
                 previewBadgeContainer.innerHTML = ''; 
@@ -372,7 +433,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 });
             }
             
-            if (previewBox) previewBox.style.display = 'block';
+            if (previewBox) previewBox.classList.remove('d-none');
             if (dynamicQtyInput) { 
                 dynamicQtyInput.max = maxQty; 
                 dynamicQtyInput.value = maxQty; 
@@ -394,6 +455,15 @@ document.addEventListener('DOMContentLoaded', function() {
         updateRowStatus(input);
         input.addEventListener('input', function() {
             updateRowStatus(this);
+        });
+        input.addEventListener('change', function() {
+            triggerRowSave(this.dataset.id);
+        });
+    });
+
+    document.querySelectorAll('.row-r').forEach(input => {
+        input.addEventListener('change', function() {
+            triggerRowSave(this.dataset.id);
         });
     });
     
@@ -466,7 +536,7 @@ function triggerRowSave(recId) {
     function toggleBatchBtn() {
         const anyChecked = document.querySelectorAll('.row-checkbox:checked').length > 0;
         if (btnBatchRemove) {
-            btnBatchRemove.style.display = anyChecked ? 'inline-block' : 'none';
+            btnBatchRemove.classList.toggle('d-none', !anyChecked);
         }
     }
 
@@ -518,5 +588,13 @@ function triggerRowSave(recId) {
             }
         });
     }
+
+    document.querySelectorAll('.js-confirm-remove').forEach(form => {
+        form.addEventListener('submit', function(e) {
+            if (!confirm('確定移除此項目嗎')) {
+                e.preventDefault();
+            }
+        });
+    });
 </script>
 {% endblock %}

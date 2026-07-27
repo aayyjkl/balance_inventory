@@ -66,6 +66,7 @@ class EquipmentImage(models.Model):
         else:
             try:
                 old_instance = EquipmentImage.objects.get(pk=self.pk)
+                self._old_image = old_instance.image
                 if old_instance.image != self.image:
                     is_new_image = True
             except EquipmentImage.DoesNotExist:
@@ -178,9 +179,13 @@ def auto_delete_file_on_delete_image(sender, instance, **kwargs):
 def auto_delete_file_on_change_image(sender, instance, **kwargs):
     if not instance.pk:
         return
-    try:
-        old_file = EquipmentImage.objects.get(pk=instance.pk).image
-    except EquipmentImage.DoesNotExist:
-        return
+    
+    old_file = getattr(instance, '_old_image', None)
+    if not old_file:
+        try:
+            old_file = EquipmentImage.objects.get(pk=instance.pk).image
+        except EquipmentImage.DoesNotExist:
+            return
+            
     if old_file and old_file != instance.image and os.path.isfile(old_file.path):
         os.remove(old_file.path)

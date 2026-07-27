@@ -34,6 +34,62 @@ document.addEventListener("DOMContentLoaded", function() {
         }
         updateActiveIdList();
     }
+
+    const sortSelect = document.getElementById('sortSelect');
+    if (sortSelect) {
+        sortSelect.addEventListener('change', function() {
+            applySort(this.value);
+        });
+    }
+
+    document.querySelectorAll('.f-cat-toggle').forEach(button => {
+        button.addEventListener('click', function() {
+            toggleCategoryFilter(this.getAttribute('data-val'));
+        });
+    });
+
+    document.querySelectorAll('.f-status-toggle').forEach(button => {
+        button.addEventListener('click', function() {
+            toggleStatusFilter(this.getAttribute('data-val'));
+        });
+    });
+
+    document.querySelectorAll('.sort-th').forEach(th => {
+        th.addEventListener('click', function() {
+            const criteria = this.getAttribute('data-sort');
+            if (criteria) {
+                handleTableSort(criteria);
+            }
+        });
+    });
+
+    document.querySelectorAll('.js-event-sort').forEach(th => {
+        th.addEventListener('click', function() {
+            const sortIndex = parseInt(this.getAttribute('data-sort-index'), 10);
+            if (!Number.isNaN(sortIndex)) {
+                sortTable(sortIndex);
+            }
+        });
+    });
+
+    document.addEventListener('click', function(event) {
+        const toggleViewButton = event.target.closest('[data-action="toggle-view"]');
+        if (toggleViewButton) {
+            toggleView(toggleViewButton.getAttribute('data-view'));
+            return;
+        }
+
+        const openEquipmentButton = event.target.closest('[data-action="open-equipment"]');
+        if (openEquipmentButton) {
+            openDetailModal(openEquipmentButton.getAttribute('data-eq-id'));
+            return;
+        }
+
+        const navEquipmentButton = event.target.closest('[data-action="nav-equipment"]');
+        if (navEquipmentButton) {
+            navEquipment(Number(navEquipmentButton.getAttribute('data-direction')));
+        }
+    });
 });
 
 /* =========================================
@@ -156,9 +212,18 @@ function applyFilters() {
     document.querySelectorAll('.eq-item').forEach(item => {
         let itemCatStr = item.getAttribute('data-cat') || '';
         let itemStatus = item.getAttribute('data-status') || '';
+        let itemCategories = itemCatStr
+            .replace(/[\[\]'\"]/g, '')
+            .split(',')
+            .map(c => c.trim())
+            .filter(Boolean);
         
-        let passCat = (activeCategories.length === 0) ? true : activeCategories.some(c => itemCatStr.includes(c));
-        let passStatus = (activeStatuses.length === 0) ? true : activeStatuses.includes(itemStatus);
+        let passCat = (activeCategories.length === 0)
+            ? true
+            : activeCategories.every(c => itemCategories.includes(c));
+        let passStatus = (activeStatuses.length === 0)
+            ? true
+            : activeStatuses.includes(itemStatus);
         
         if (passCat && passStatus) { item.style.display = ''; count++; } 
         else { item.style.display = 'none'; }
@@ -385,55 +450,102 @@ function openDetailModal(eqId) {
     const propContainer = document.getElementById('md_property_data');
     const properties = data.prop; // 現在這是一個陣列
 
+    const textOrNA = value => {
+        if (value === null || value === undefined) return 'N/A';
+        const text = String(value).trim();
+        return text ? text : 'N/A';
+    };
+
     if (properties && properties.length > 0) {
-        let htmlContent = '';
+        const fragment = document.createDocumentFragment();
+        let renderedCount = 0;
         
         properties.forEach((p, idx) => {
             const hasData = [
                 p.category_no, p.start_seq, p.end_seq, p.summary, p.brand,
                 p.unit, p.qty, p.account_date, p.purchase_date
-            ].some(val => val !== 'N/A' && val.trim() !== '');
+            ].some(val => textOrNA(val) !== 'N/A');
 
             if (hasData) {
-                let dateHtml = '';
-                if (p.purchase_date !== 'N/A' && p.purchase_date.trim() !== '') {
-                    dateHtml = `<li class="mb-1"><strong>購置日期：</strong> ${p.purchase_date}</li>`;
-                } else if (p.account_date !== 'N/A' && p.account_date.trim() !== '') {
-                    dateHtml = `<li class="mb-1"><strong>入帳日期：</strong> ${p.account_date}</li>`;
+                if (renderedCount > 0) {
+                    const divider = document.createElement('hr');
+                    divider.className = 'my-3 border-secondary-subtle';
+                    fragment.appendChild(divider);
                 }
 
-                // 如果是第二筆以上的資料，加上分隔線
-                if (idx > 0) {
-                    htmlContent += '<hr class="my-3 border-secondary-subtle">';
+                const title = document.createElement('h6');
+                title.className = 'fw-bold text-dark mb-2';
+                title.appendChild(document.createTextNode(`清冊紀錄 #${idx + 1} `));
+                const icon = document.createElement('i');
+                icon.className = 'bi bi-folder2-open';
+                title.prepend(icon);
+
+                if (p.has_tag === 'true') {
+                    const tagBadge = document.createElement('span');
+                    tagBadge.className = 'badge bg-warning text-dark ms-2';
+                    tagBadge.textContent = '含財產標籤';
+                    title.appendChild(tagBadge);
                 }
 
-                // 加入標題與財產標籤 Badge
-                let tagBadge = p.has_tag === 'true' ? '<span class="badge bg-warning text-dark ms-2">含財產標籤</span>' : '';
-                htmlContent += `
-                    <h6 class="fw-bold text-dark mb-2"><i class="bi bi-folder2-open"></i> 清冊紀錄 #${idx + 1} ${tagBadge}</h6>
-                    <ul class="mb-0 text-muted" style="list-style-type: none; padding-left: 0;">
-                        <li class="mb-1"><strong>分類編號：</strong> ${p.category_no}</li>
-                        <li class="mb-1"><strong>起始序號：</strong> ${p.start_seq}</li>
-                        <li class="mb-1"><strong>結尾序號：</strong> ${p.end_seq}</li>
-                        <li class="mb-1"><strong>摘要：</strong> ${p.summary}</li>
-                        <li class="mb-1"><strong>廠牌：</strong> ${p.brand}</li>
-                        <li class="mb-1"><strong>單位：</strong> ${p.unit}</li>
-                        <li class="mb-1"><strong>數量：</strong> ${p.qty}</li>
-                        ${dateHtml}
-                    </ul>
-                `;
+                const list = document.createElement('ul');
+                list.className = 'mb-0 text-muted';
+                list.style.listStyleType = 'none';
+                list.style.paddingLeft = '0';
+
+                const rows = [
+                    ['分類編號', p.category_no],
+                    ['起始序號', p.start_seq],
+                    ['結尾序號', p.end_seq],
+                    ['摘要', p.summary],
+                    ['廠牌', p.brand],
+                    ['單位', p.unit],
+                    ['數量', p.qty],
+                ];
+
+                rows.forEach(([label, value]) => {
+                    const item = document.createElement('li');
+                    item.className = 'mb-1';
+                    const strong = document.createElement('strong');
+                    strong.textContent = `${label}：`;
+                    item.appendChild(strong);
+                    item.appendChild(document.createTextNode(` ${textOrNA(value)}`));
+                    list.appendChild(item);
+                });
+
+                if (textOrNA(p.purchase_date) !== 'N/A') {
+                    const item = document.createElement('li');
+                    item.className = 'mb-1';
+                    const strong = document.createElement('strong');
+                    strong.textContent = '購置日期：';
+                    item.appendChild(strong);
+                    item.appendChild(document.createTextNode(` ${textOrNA(p.purchase_date)}`));
+                    list.appendChild(item);
+                } else if (textOrNA(p.account_date) !== 'N/A') {
+                    const item = document.createElement('li');
+                    item.className = 'mb-1';
+                    const strong = document.createElement('strong');
+                    strong.textContent = '入帳日期：';
+                    item.appendChild(strong);
+                    item.appendChild(document.createTextNode(` ${textOrNA(p.account_date)}`));
+                    list.appendChild(item);
+                }
+
+                fragment.appendChild(title);
+                fragment.appendChild(list);
+                renderedCount += 1;
             }
         });
         
-        if (htmlContent === '') {
-             propContainer.innerHTML = '清冊紀錄為空，無詳細資料。';
+        propContainer.replaceChildren();
+        if (renderedCount === 0) {
+             propContainer.textContent = '清冊紀錄為空，無詳細資料。';
         } else {
-             propContainer.innerHTML = htmlContent;
+             propContainer.appendChild(fragment);
         }
 
     } else {
         // 如果陣列是空的，代表沒有任何清冊資料
-        propContainer.innerHTML = '此器材未登錄於社團財務管理清冊。';
+        propContainer.textContent = '此器材未登錄於社團財務管理清冊。';
     }
 
     // 分類標籤處理

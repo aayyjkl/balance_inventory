@@ -21,12 +21,12 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # See https://docs.djangoproject.com/en/6.0/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-9ss)!@s)*m815&fg8!2h*7o5qb5l@s)e3v$mo(jf82lrem)73x'
+SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY', 'django-insecure-9ss)!@s)*m815&fg8!2h*7o5qb5l@s)e3v$mo(jf82lrem)73x')
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 
-ALLOWED_HOSTS = ["charlielai.pythonanywhere.com", "127.0.0.1"]
+ALLOWED_HOSTS = ['localhost', '127.0.0.1', 'charlielai.pythonanywhere.com' , '192.168.0.20', ]
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
@@ -106,6 +106,8 @@ AUTH_PASSWORD_VALIDATORS = [
     },
 ]
 
+
+LOGIN_URL = '/admin/login/'
 
 # Internationalization
 # https://docs.djangoproject.com/en/6.0/topics/i18n/

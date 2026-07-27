@@ -5,6 +5,207 @@ body {
     background-color: #f0f2f5; 
     color: #212529;
 }
+
+.cursor-pointer {
+    cursor: pointer;
+}
+
+.clickable-card {
+    cursor: pointer;
+}
+
+.stat-card-accent-danger {
+    background-color: #A31621 !important;
+}
+
+.stat-card-accent-primary {
+    background-color: #0A58CA !important;
+}
+
+.minw-40 { min-width: 40px; }
+.minw-70 { min-width: 70px; }
+.minw-90 { min-width: 90px; }
+.minw-100 { min-width: 100px; }
+.minw-110 { min-width: 110px; }
+.minw-120 { min-width: 120px; }
+.minw-140 { min-width: 140px; }
+.minw-160 { min-width: 160px; }
+.minw-180 { min-width: 180px; }
+.minw-200 { min-width: 200px; }
+
+.w-70px { width: 70px; }
+.w-100px { width: 100px; }
+.w-40px { width: 40px; }
+
+.select-auto-pointer {
+    width: auto;
+    cursor: pointer;
+}
+
+.aspect-4-3 {
+    aspect-ratio: 4 / 3;
+}
+
+.bg-soft-surface {
+    background-color: #e9ecef;
+}
+
+.border-bottom-soft {
+    border-bottom: 2px solid #dee2e6;
+}
+
+.minh-110 {
+    min-height: 110px;
+}
+
+.badge-retired {
+    background-color: #495057 !important;
+}
+
+.badge-xs {
+    font-size: 0.75rem;
+}
+
+.thumb-box {
+    width: 60px;
+    aspect-ratio: 4 / 3;
+    background-color: #e9ecef;
+}
+
+.card-rounded-12 {
+    border-radius: 12px !important;
+}
+
+.detail-panel-right {
+    border-left: 1px solid #efefef;
+}
+
+.detail-scroll {
+    font-size: 0.95rem;
+    line-height: 1.5;
+}
+
+.detail-note {
+    white-space: pre-wrap;
+    min-height: 180px;
+    font-size: 0.9rem;
+}
+
+.detail-property-data {
+    font-size: 0.9rem;
+}
+
+.preview-box-hidden {
+    display: none;
+}
+
+.preview-img-container {
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    overflow: hidden;
+    border-radius: 0.25rem;
+    background: #f8f9fa;
+    align-items: center;
+    justify-content: center;
+}
+
+.preview-img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+}
+
+.preview-remark {
+    white-space: pre-wrap;
+}
+
+.row-r {
+    resize: vertical;
+    line-height: 1.5;
+}
+
+.d-none-important {
+    display: none !important;
+}
+
+.fs-075 {
+    font-size: 0.75rem;
+}
+
+.fs-09 {
+    font-size: 0.9rem;
+}
+
+.fs-095 {
+    font-size: 0.95rem;
+}
+
+.border-left-soft {
+    border-left: 1px solid #efefef;
+}
+
+.z-top-modal {
+    z-index: 1070;
+}
+
+.rounded-12 {
+    border-radius: 12px;
+}
+
+.site-footer-soft {
+    background-color: rgba(0, 0, 0, 0.04);
+}
+
+.equipment-preview-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 260px;
+    grid-template-areas:
+        "info image"
+        "remark image";
+    gap: 1rem;
+    align-items: start;
+}
+
+.equipment-preview-info {
+    grid-area: info;
+    min-width: 0;
+}
+
+.equipment-preview-remark {
+    grid-area: remark;
+    min-width: 0;
+    max-height: 195px;
+    overflow-y: auto;
+    padding-right: .25rem;
+}
+
+.equipment-preview-media {
+    grid-area: image;
+    width: 260px;
+    justify-self: end;
+}
+
+@media (max-width: 767.98px) {
+    .equipment-preview-layout {
+        grid-template-columns: 1fr;
+        grid-template-areas:
+            "info"
+            "image"
+            "remark";
+    }
+
+    .equipment-preview-media {
+        width: 100%;
+        justify-self: stretch;
+    }
+
+    .equipment-preview-remark {
+        max-height: none;
+        overflow-y: visible;
+        padding-right: 0;
+    }
+}
 /* --- Dashboard 專用 --- */
 .stat-card {
     transition: transform 0.25s ease, box-shadow 0.25s ease !important;
@@ -137,6 +338,60 @@ body {
     padding-bottom: 4px;
     width: 100%;
 }
+
+.equipment-topbar-main {
+    min-width: 0;
+}
+
+.equipment-topbar-controls {
+    min-width: 0;
+}
+
+.equipment-topbar-actions {
+    min-width: 0;
+}
+
+.equipment-topbar-sort .form-select {
+    min-width: 260px;
+    max-width: 320px;
+}
+
+.equipment-topbar-chipgroup {
+    min-width: 0;
+}
+
+@media (min-width: 992px) {
+    .equipment-topbar-actions {
+        gap: 0.5rem !important;
+    }
+
+    .equipment-topbar-chipgroup .btn {
+        padding-left: 0.7rem !important;
+        padding-right: 0.7rem !important;
+    }
+}
+
+.equipment-filter-panel {
+    contain: layout paint;
+}
+
+.equipment-filter-row {
+    min-width: 0;
+}
+
+.equipment-filter-label {
+    flex: 0 0 auto;
+    margin-top: 0.2rem;
+}
+
+.equipment-filter-chips {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.equipment-filter-chips .btn {
+    white-space: nowrap;
+}
 /* 隱藏 Chrome, Safari, Opera 的捲動條 */
 .mobile-scroll-x::-webkit-scrollbar {
     display: none;
@@ -175,6 +430,84 @@ body {
     .bg-white.p-2, .bg-white.p-3 {
         padding: 12px !important;
         border-radius: 12px !important;
+    }
+
+    .equipment-topbar {
+        align-items: flex-start !important;
+    }
+
+    .equipment-topbar-main,
+    .equipment-topbar-controls {
+        width: 100%;
+    }
+
+    .equipment-topbar-actions {
+        width: 100%;
+        align-items: stretch !important;
+    }
+
+    .equipment-topbar-status,
+    .equipment-topbar-category,
+    .equipment-topbar-sort,
+    .equipment-topbar-view,
+    .equipment-topbar-actions > a {
+        width: 100%;
+    }
+
+    .equipment-topbar-sort .form-select {
+        width: 100%;
+        min-width: 0;
+    }
+
+    .equipment-topbar-controls .form-select {
+        width: 100%;
+    }
+
+    .equipment-topbar-controls .btn-group {
+        width: 100%;
+    }
+
+    .equipment-topbar-controls .btn-group .btn {
+        flex: 1 1 50%;
+    }
+
+    .equipment-topbar-chipgroup {
+        display: grid !important;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.5rem !important;
+        width: 100%;
+    }
+
+    .equipment-topbar-chipgroup .btn {
+        width: 100%;
+        min-width: 0;
+    }
+
+    .equipment-filter-row {
+        flex-direction: column !important;
+        align-items: stretch !important;
+        gap: 0.5rem !important;
+    }
+
+    .equipment-filter-label {
+        margin-right: 0 !important;
+    }
+
+    .equipment-filter-chips {
+        display: grid !important;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.5rem !important;
+        width: 100%;
+        overflow: visible !important;
+        padding-bottom: 0 !important;
+    }
+
+    .equipment-filter-chips .btn,
+    .equipment-filter-chips .btn-sm {
+        width: 100%;
+        min-width: 0;
+        padding-left: 0.75rem !important;
+        padding-right: 0.75rem !important;
     }
 
     /* 放寬兩行篩選之間的間距 */

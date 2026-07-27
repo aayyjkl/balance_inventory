@@ -23,7 +23,4 @@ from django.views.generic import TemplateView
 urlpatterns = [
     path('admin/', admin.site.urls),
     path('', include('inventory.urls')),
-    
-    # 💡 關鍵修改：直接填寫 '404.html' 即可！
-    path('test404/', TemplateView.as_view(template_name='404.html')),
 ] + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

@@ -1,10 +1,12 @@
 from django import forms
+# pyrefly: ignore [missing-import]
 from django.contrib import admin
 from .models import Equipment, EquipmentImage, EquipmentProperty, Event  # 💡 記得匯入新的 EquipmentProperty
 import openpyxl
 from openpyxl.styles import Font, PatternFill
 from django.http import HttpResponse
 from django.utils.safestring import mark_safe
+from django.utils.html import escape
 
 # ... (DatalistWidget 保持不變) ...
 
@@ -36,7 +38,7 @@ class DatalistWidget(forms.TextInput):
         input_html = str(super().render(name, value, attrs, renderer))
         
         # 2. 組裝 datalist 的 HTML
-        options = ''.join([f'<option value="{item}">' for item in self.datalist])
+        options = ''.join([f'<option value="{escape(item)}">' for item in self.datalist])
         datalist_html = f'<datalist id="{list_id}">{options}</datalist>'
         
         # 3. 透過 mark_safe 宣告這段 HTML 是安全的

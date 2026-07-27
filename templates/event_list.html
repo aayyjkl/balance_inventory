@@ -24,16 +24,16 @@
                         <!-- 💡 同樣套用 cursor-pointer 類別，讓滑鼠移過去時有淡藍色背景的回饋 -->
                         <thead class="table-light border-bottom user-select-none text-nowrap">
                             <tr>
-                                <th class="cursor-pointer" style="min-width: 100px;" onclick="sortTable(0)">建立順序 ↕</th>
-                                <th class="cursor-pointer" style="min-width: 120px;" onclick="sortTable(1)">活動編號 ↕</th>
-                                <th class="cursor-pointer" style="min-width: 160px;" onclick="sortTable(2)">活動名稱 ↕</th>
+                                <th class="cursor-pointer minw-100 js-event-sort" data-sort-index="0">建立順序 ↕</th>
+                                <th class="cursor-pointer minw-120 js-event-sort" data-sort-index="1">活動編號 ↕</th>
+                                <th class="cursor-pointer minw-160 js-event-sort" data-sort-index="2">活動名稱 ↕</th>
                                 <!-- 💡 新增地點表頭，索引順序為 3，後面的排序事件需加 1 -->
-                                <th class="cursor-pointer" style="min-width: 140px;" onclick="sortTable(3)">活動地點 ↕</th>
-                                <th class="cursor-pointer" style="min-width: 110px;" onclick="sortTable(4)">出場日期 ↕</th>
-                                <th class="cursor-pointer" style="min-width: 110px;" onclick="sortTable(5)">預定返場 ↕</th>
-                                <th class="cursor-pointer" style="min-width: 110px;" onclick="sortTable(6)">填表負責人 ↕</th>
-                                <th class="text-center" style="min-width: 100px;">操作</th>
-                                <th class="text-center" style="min-width: 100px;">匯出 Excel</th>
+                                <th class="cursor-pointer minw-140 js-event-sort" data-sort-index="3">活動地點 ↕</th>
+                                <th class="cursor-pointer minw-110 js-event-sort" data-sort-index="4">出場日期 ↕</th>
+                                <th class="cursor-pointer minw-110 js-event-sort" data-sort-index="5">預定返場 ↕</th>
+                                <th class="cursor-pointer minw-110 js-event-sort" data-sort-index="6">填表負責人 ↕</th>
+                                <th class="text-center minw-100">操作</th>
+                                <th class="text-center minw-100">匯出 Excel</th>
                             </tr>
                         </thead>
                         <tbody>
