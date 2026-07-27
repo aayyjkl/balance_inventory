@@ -1,0 +1,522 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}活動進出場管理{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-lg-4 mb-4">
+        <div class="card shadow-sm border-0">
+            <div class="card-header bg-dark text-white fw-bold">
+                <span>活動基本資訊</span>
+            </div>
+            <div class="card-body bg-white">
+                <a href="{% url 'dashboard' %}" class="btn btn-outline-secondary w-100 mb-3 fw-bold">
+                    <i class="bi bi-arrow-left me-1"></i> 返回儀表板
+                </a>
+
+                <form method="POST" id="eventForm">
+                    {% csrf_token %}
+                    {% if event %}
+                    <input type="hidden" name="action" value="save_event">
+                    {% endif %}
+                    
+                    <div class="mb-3">
+                        <label class="fw-bold">活動編號 <span class="text-danger">*</span></label>
+                        <input type="text" id="event_id_input" name="event_id" class="form-control" placeholder="例：114B-L0106" 
+                               value="{% if event %}{{ event.event_id }}{% else %}{{ wizard_data.event_id|default_if_none:'' }}{% endif %}" 
+                               required {% if event %}readonly{% endif %}>
+                        <div id="duplicate-warning" class="text-danger small fw-bold mt-1" style="display: none;">
+                            <i class="bi bi-exclamation-triangle-fill"></i> 錯誤：此活動編號已存在，請更換編號！
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="fw-bold">活動名稱 <span class="text-danger">*</span></label>
+                        <input type="text" name="name" class="form-control" placeholder="例：期末成果發表會" 
+                               value="{% if event %}{{ event.name }}{% else %}{{ wizard_data.name|default_if_none:'' }}{% endif %}" required>
+                    </div>
+                    
+                    <!-- 💡 新增的活動地點區塊 -->
+                    <div class="mb-3">
+                        <label class="fw-bold">活動地點 <span class="text-danger">*</span></label>
+                        <input type="text" name="location" class="form-control" placeholder="例：學生活動中心 音樂廳" 
+                               value="{% if event %}{{ event.location }}{% else %}{{ wizard_data.location|default_if_none:'' }}{% endif %}" required>
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-6 mb-3">
+                            <label class="fw-bold">出場日期 <span class="text-danger">*</span></label>
+                            <input type="date" id="dateOut" name="date" class="form-control" 
+                                   value="{% if event %}{{ event.date|date:'Y-m-d' }}{% else %}{{ wizard_data.date }}{% endif %}" required>
+                        </div>
+                        <div class="col-6 mb-3">
+                            <label class="fw-bold">返場日期 <span class="text-danger">*</span></label>
+                            <input type="date" id="dateIn" name="return_date" class="form-control" 
+                                   value="{% if event %}{{ event.return_date|date:'Y-m-d' }}{% else %}{{ wizard_data.return_date }}{% endif %}" required>
+                        </div>
+                    </div>
+                    
+                    <div class="mb-4">
+                        <label class="fw-bold">填表人 <span class="text-danger">*</span></label>
+                        <input type="text" name="manager" class="form-control" placeholder="例：張OO"
+                               value="{% if event %}{{ event.manager }}{% else %}{{ wizard_data.manager|default_if_none:'' }}{% endif %}" required>
+                    </div>
+
+                    <div class="d-flex flex-column flex-md-row gap-2 mt-4">
+                        <button type="submit" id="btn-save" name="redirect_to" value="stay" class="btn btn-primary flex-grow-1 fw-bold fs-5 shadow-sm">儲存設定</button>
+                        <button type="submit" id="btn-save-home" name="redirect_to" value="dashboard" class="btn btn-outline-dark flex-grow-1 fw-bold fs-5 shadow-sm">儲存並回首頁</button>
+                    </div>
+                    
+                    <!-- 💡 修改路由名稱與顯示的文字 -->
+                    {% if event %}
+                    <a href="{% url 'export_event_excel' event.event_id %}" class="btn btn-outline-success w-100 mt-2 fw-bold">
+                        <i class="bi bi-file-earmark-excel-fill"></i> 輸出列印清冊 (Excel)
+                    </a>
+                    {% endif %}
+                </form>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-lg-8">
+        {% if event %}
+        <div class="card shadow-sm border-0 mb-4">
+            <div class="card-header bg-success text-white fw-bold d-flex justify-content-between align-items-center">
+                <span>➕ 新增出場器材</span>
+            </div>
+            <div class="card-body bg-white">
+                <div class="mb-3 pb-2 border-bottom">
+                    <span class="text-muted small fw-bold me-2"><i class="bi bi-funnel-fill"></i> 分類過濾：</span>
+                    <button type="button" class="btn btn-sm btn-dark active ev-cat-btn" data-cat="all">全部</button>
+                    <button type="button" class="btn btn-sm btn-outline-warning ev-cat-btn" data-cat="燈光">燈光</button>
+                    <button type="button" class="btn btn-sm btn-outline-info ev-cat-btn" data-cat="音響">音響</button>
+                    <button type="button" class="btn btn-sm btn-outline-success ev-cat-btn" data-cat="常用">常用</button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary ev-cat-btn" data-cat="其他">其他</button>
+                </div>
+                
+                <form method="POST" id="addEqForm" class="row g-2 align-items-center">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="add_equipment">
+                    
+                    <div class="col-12 col-md-7 mb-2 mb-md-0">
+                        <input type="text" id="eqSearchInput" class="form-control mb-2 border-secondary shadow-sm" placeholder="🔍 輸入關鍵字快速搜尋器材名稱或型號...">
+                        <select name="equipment_id" id="eqSelect" class="form-select shadow-sm" required>
+                            <option value="" selected>-- 請選擇要新增的器材 --</option>
+                            {% for eq in available_equipments %}
+                            <option value="{{ eq.id }}" 
+                                    data-max="{{ eq.available_qty }}" 
+                                    data-cat="{{ eq.category }}"
+                                    data-name="{{ eq.name }} - {{ eq.brand_model }}"
+                                    data-remark="{{ eq.remark|default_if_none:'無備註說明資訊。' }}">
+                                {{ eq.name }} - {{ eq.brand_model }} (可用庫存: {{ eq.available_qty }} {{ eq.unit }})
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    
+                    <div class="col-8 col-md-3">
+                        <div class="input-group shadow-sm">
+                            <span class="input-group-text bg-light fw-bold">數量</span>
+                            <input type="number" name="checkout_qty" id="qtyInput" class="form-control" min="1" inputmode="numeric" pattern="[0-9]*" required>
+                        </div>
+                    </div>
+                    
+                    <div class="col-4 col-md-2">
+                        <button type="submit" class="btn btn-success w-100 fw-bold shadow-sm">加入</button>
+                    </div>
+                </form>
+
+                <div id="equipmentPreview" class="p-3 bg-light border border-secondary-subtle shadow-sm rounded-3 mt-3" style="display: none;">
+                    <div class="d-flex align-items-center mb-2">
+                        <div id="previewBadgeContainer" class="d-flex flex-wrap align-items-center me-2 gap-1"></div>
+                        <span id="previewName" class="fw-bold text-dark fs-5"></span>
+                    </div>
+                    <div class="text-secondary small mt-2 pt-2 border-top border-secondary-subtle">
+                        <div><i class="bi bi-chat-left-dots-fill text-muted me-1"></i> 備註：</div>
+                        <div id="previewRemark" class="mt-1 text-dark" style="white-space: pre-wrap; padding-left: 1.5rem;"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 💡 新增：列表標題與批量移除按鈕 -->
+        <div class="d-flex justify-content-between align-items-end mb-2 mt-4 px-2">
+            <span class="fw-bold text-dark fs-5"><i class="bi bi-card-checklist"></i> 已新增的器材列表</span>
+            <button type="button" id="btnBatchRemove" class="btn btn-sm btn-danger fw-bold shadow-sm" style="display: none;">
+                <i class="bi bi-trash-fill"></i> 批量移除
+            </button>
+        </div>
+
+        <!-- 💡 新增：專門用來送出批量移除的隱藏表單 -->
+        <form id="batchRemoveForm" method="POST" style="display: none;">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="batch_delete_records">
+        </form>
+
+        <div class="table-responsive bg-white shadow-sm rounded border">
+
+        <div class="table-responsive bg-white shadow-sm rounded border">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-dark text-nowrap">
+                    <tr>
+                        <!-- 💡 新增：全選多選框 -->
+                        <th style="width: 40px;" class="text-center">
+                            <input type="checkbox" class="form-check-input border-secondary" id="selectAllCb">
+                        </th>
+                        <th style="min-width: 180px;">器材統稱 / 型號</th>
+                        <th style="min-width: 70px;">攜出</th>
+                        <th style="min-width: 90px;">點收返場</th>
+                        <th style="min-width: 200px;">備註</th>
+                        <th style="min-width: 90px;">狀態</th>
+                        <!-- 💡 修改為移除 -->
+                        <th style="min-width: 70px;" class="text-center">移除</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for record in records %}
+                    <tr>
+                        <!-- 💡 新增：單列多選框 -->
+                        <td class="text-center">
+                            <input type="checkbox" class="form-check-input border-secondary row-checkbox" value="{{ record.id }}">
+                        </td>
+                        <td>
+                            <span class="fw-bold text-dark d-block">{{ record.equipment.name }}</span>
+                            <span class="small text-muted">{{ record.equipment.brand_model }}</span>
+                        </td>
+                        <td class="fs-5">{{ record.checkout_qty }}</td>
+                        <td>
+                            <input type="number" class="form-control form-control-sm row-q" data-id="{{ record.id }}" 
+                                   value="{{ record.checkin_qty }}" min="0" max="{{ record.checkout_qty }}" 
+                                   inputmode="numeric" pattern="[0-9]*" 
+                                   onchange="triggerRowSave({{ record.id }})">
+                        </td>
+                        <td>
+                            <textarea class="form-control form-control-sm row-r" data-id="{{ record.id }}" 
+                                      placeholder="輸入備註" rows="2" style="resize: vertical; line-height: 1.5;"
+                                      onchange="triggerRowSave({{ record.id }})">{{ record.remark|default_if_none:'' }}</textarea>
+                        </td>
+                        <td class="status-cell">
+                            {% if record.checkout_qty <= record.checkin_qty %}
+                            <span class="badge bg-success shadow-sm">✅ 齊全</span>
+                            {% else %}
+                            <span class="badge bg-danger shadow-sm">⚠️ 缺少</span>
+                            {% endif %}
+                        </td>
+                        <td class="text-center">
+                            <!-- 💡 修改確認提示與按鈕字眼 -->
+                            <form method="POST" onsubmit="return confirm('確定移除此項目嗎');" class="m-0">
+                                {% csrf_token %}
+                                <input type="hidden" name="action" value="delete_record">
+                                <input type="hidden" name="record_id" value="{{ record.id }}">
+                                <button type="submit" class="btn btn-sm btn-outline-danger w-100">移除</button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <!-- 💡 增加了一格 colspan，所以從 6 改成 7 -->
+                    <tr><td colspan="7" class="text-center py-4 text-muted">清單內尚未加入任何器材</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="alert alert-warning border-0 shadow-sm fs-5">請先填寫活動資訊並按下「儲存設定」才可新增器材</div>
+        {% endif %}
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const existingIds = {{ existing_ids|safe|default:"[]" }};
+    const eventIdInput = document.getElementById('event_id_input');
+    const duplicateWarning = document.getElementById('duplicate-warning');
+    const btnSave = document.getElementById('btn-save');
+    const btnSaveHome = document.getElementById('btn-save-home');
+    const dateOutElem = document.getElementById('dateOut');
+    const dateInElem = document.getElementById('dateIn');
+    const eqSelect = document.getElementById('eqSelect');
+    const qtyInput = document.getElementById('qtyInput');
+    const evCatBtns = document.querySelectorAll('.ev-cat-btn');
+
+    let originalEquipmentOptions = [];
+    let defaultEqOption = null;
+    const eqSearchInput = document.getElementById('eqSearchInput');
+    const previewBox = document.getElementById('equipmentPreview');
+    const previewBadgeContainer = document.getElementById('previewBadgeContainer');
+    const previewName = document.getElementById('previewName');
+    const previewRemark = document.getElementById('previewRemark');
+    const dynamicQtyInput = document.getElementById('qtyInput');
+
+    if (eqSelect) {
+        let options = Array.from(eqSelect.options);
+        defaultEqOption = options.shift(); 
+        
+        options.sort((a, b) => {
+            let valA = (a.getAttribute('data-name') || '').trim();
+            let valB = (b.getAttribute('data-name') || '').trim();
+            let isNumA = /^\d+$/.test(valA);
+            let isNumB = /^\d+$/.test(valB);
+            
+            if (isNumA && isNumB) return parseInt(valA, 10) - parseInt(valB, 10);
+            else return valA.localeCompare(valB, 'zh-TW', {numeric: true});
+        });
+        
+        originalEquipmentOptions = options;
+        eqSelect.innerHTML = '';
+        eqSelect.appendChild(defaultEqOption);
+        originalEquipmentOptions.forEach(opt => eqSelect.appendChild(opt));
+    }
+
+    function applyEquipmentFilters() {
+        if (!eqSelect) return;
+        
+        const keyword = eqSearchInput ? eqSearchInput.value.toLowerCase().trim() : '';
+        const btnAll = Array.from(evCatBtns).find(b => b.getAttribute('data-cat') === 'all');
+        const specificBtns = Array.from(evCatBtns).filter(b => b.getAttribute('data-cat') !== 'all');
+        
+        const isAll = btnAll ? btnAll.classList.contains('active') : true;
+        const activeCats = specificBtns.filter(b => b.classList.contains('active')).map(b => b.getAttribute('data-cat'));
+
+        eqSelect.innerHTML = '';
+        eqSelect.appendChild(defaultEqOption);
+        defaultEqOption.innerText = "-- 請選擇要新增的器材 --";
+        defaultEqOption.selected = true;
+
+        let matchCount = 0;
+        originalEquipmentOptions.forEach(opt => {
+            const optCatStr = opt.getAttribute('data-cat') || '';
+            const optNameStr = (opt.getAttribute('data-name') || '').toLowerCase();
+            
+            const passCat = isAll || activeCats.some(cat => optCatStr.includes(cat));
+            const passKeyword = keyword === '' || optNameStr.includes(keyword);
+
+            if (passCat && passKeyword) {
+                eqSelect.appendChild(opt);
+                matchCount++;
+            }
+        });
+
+        if (matchCount === 0) defaultEqOption.innerText = "❌ 找不到符合條件的器材";
+
+        if (dynamicQtyInput) {
+            dynamicQtyInput.value = '';
+            dynamicQtyInput.max = '';
+        }
+        if (previewBox) previewBox.style.display = 'none';
+    }
+
+    if (eqSearchInput) {
+        eqSearchInput.addEventListener('input', applyEquipmentFilters);
+    }
+
+    if (evCatBtns.length > 0 && eqSelect) {
+        const btnAll = Array.from(evCatBtns).find(b => b.getAttribute('data-cat') === 'all');
+        const specificBtns = Array.from(evCatBtns).filter(b => b.getAttribute('data-cat') !== 'all');
+        
+        evCatBtns.forEach(btn => {
+            btn.addEventListener('click', function() {
+                const targetCat = this.getAttribute('data-cat');
+                if (targetCat === 'all') {
+                    btnAll.classList.add('active', 'btn-dark');
+                    btnAll.classList.remove('btn-outline-dark');
+                    specificBtns.forEach(b => b.classList.remove('active'));
+                } else {
+                    this.classList.toggle('active');
+                    const activeSpecifics = specificBtns.filter(b => b.classList.contains('active'));
+                    if (activeSpecifics.length === 0 || activeSpecifics.length === specificBtns.length) {
+                        btnAll.classList.add('active', 'btn-dark');
+                        btnAll.classList.remove('btn-outline-dark');
+                        specificBtns.forEach(b => b.classList.remove('active'));
+                    } else {
+                        btnAll.classList.remove('active', 'btn-dark');
+                        btnAll.classList.add('btn-outline-dark');
+                    }
+                }
+                applyEquipmentFilters();
+            });
+        });
+    }
+
+    if (eqSelect) {
+        eqSelect.addEventListener('change', function() {
+            const selectedOpt = this.options[this.selectedIndex];
+            if (this.value === "") {
+                if (previewBox) previewBox.style.display = 'none';
+                if (dynamicQtyInput) { 
+                    dynamicQtyInput.max = ''; 
+                    dynamicQtyInput.value = ''; 
+                }
+                return;
+            }
+            
+            const catStr = selectedOpt.getAttribute('data-cat') || '未分類';
+            const name = selectedOpt.getAttribute('data-name') || '';
+            const remark = selectedOpt.getAttribute('data-remark') || '無備註說明資訊。';
+            const maxQty = selectedOpt.getAttribute('data-max') || '';
+            
+            if (previewName) previewName.innerText = name;
+            if (previewRemark) previewRemark.innerText = remark;
+            
+            if (previewBadgeContainer) {
+                previewBadgeContainer.innerHTML = ''; 
+                const categories = catStr.split(',').map(c => c.trim()).filter(c => c !== '');
+                categories.forEach(cat => {
+                    const badge = document.createElement('span');
+                    badge.className = 'badge'; 
+                    badge.style.fontSize = '0.85rem';
+                    badge.innerText = cat;
+                    if (cat.includes('燈光')) badge.classList.add('bg-warning', 'text-dark');
+                    else if (cat.includes('常用')) badge.classList.add('bg-success');
+                    else if (cat.includes('音響')) badge.classList.add('bg-info', 'text-dark');
+                    else badge.classList.add('bg-secondary');
+                    previewBadgeContainer.appendChild(badge);
+                });
+            }
+            
+            if (previewBox) previewBox.style.display = 'block';
+            if (dynamicQtyInput) { 
+                dynamicQtyInput.max = maxQty; 
+                dynamicQtyInput.value = maxQty; 
+            }
+        });
+    }
+
+    if (qtyInput) {
+        qtyInput.addEventListener('input', function(e) {
+            let currentMax = parseInt(qtyInput.max, 10);
+            if (parseInt(e.target.value, 10) > currentMax) {
+                alert("‼️ 數量超出上限，目前僅剩 " + currentMax + " 個");
+                e.target.value = currentMax;
+            }
+        });
+    }
+
+    document.querySelectorAll('.row-q').forEach(input => {
+        updateRowStatus(input);
+        input.addEventListener('input', function() {
+            updateRowStatus(this);
+        });
+    });
+    
+    const mainForm = document.getElementById('eventForm');
+    if (mainForm) {
+        mainForm.addEventListener('submit', function() {
+            document.querySelectorAll('.row-q, .row-r').forEach(input => input.blur());
+        });
+    }
+});
+
+function updateRowStatus(inputElem) {
+    let max = parseInt(inputElem.max, 10);
+    let val = parseInt(inputElem.value, 10) || 0;
+    const statusCell = inputElem.closest('tr').querySelector('.status-cell');
+    
+    if (!statusCell) return;
+    
+    if (val >= max) {
+        statusCell.innerHTML = '<span class="badge bg-success shadow-sm">✅ 齊全</span>';
+    } else {
+        statusCell.innerHTML = `<span class="badge bg-danger shadow-sm">⚠️ 缺 ${max - val}</span>`;
+    }
+}
+
+function triggerRowSave(recId) {
+    const qElem = document.querySelector(`.row-q[data-id="${recId}"]`);
+    const rElem = document.querySelector(`.row-r[data-id="${recId}"]`);
+    let max = parseInt(qElem.max, 10);
+    let val = parseInt(qElem.value, 10) || 0;
+    
+    if (val > max) { 
+        alert("點收數量不得大於攜出量 ❗"); 
+        val = max; 
+        qElem.value = max; 
+        updateRowStatus(qElem);
+    }
+
+    const formData = new FormData();
+    formData.append('action', 'update_row');
+    formData.append('record_id', recId);
+    formData.append('checkin_qty', val);
+    formData.append('remark', rElem.value);
+    
+    const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+    
+    fetch(window.location.href, {
+        method: 'POST',
+        headers: {
+            'X-CSRFToken': csrfToken,
+            'X-Requested-With': 'XMLHttpRequest'
+        },
+        body: formData,
+        keepalive: true 
+    }).then(response => {
+        if (response.ok) {
+            console.log(`器材 ID ${recId} 點收已自動儲存`);
+        }
+    }).catch(error => console.error('儲存失敗:', error));
+}
+
+// ==========================================
+    // 💡 新增：批量移除多選框的處理邏輯
+    // ==========================================
+    const selectAllCb = document.getElementById('selectAllCb');
+    const rowCbs = document.querySelectorAll('.row-checkbox');
+    const btnBatchRemove = document.getElementById('btnBatchRemove');
+
+    // 檢查是否有勾選，決定是否顯示批量移除按鈕
+    function toggleBatchBtn() {
+        const anyChecked = document.querySelectorAll('.row-checkbox:checked').length > 0;
+        if (btnBatchRemove) {
+            btnBatchRemove.style.display = anyChecked ? 'inline-block' : 'none';
+        }
+    }
+
+    // 全選/取消全選
+    if (selectAllCb) {
+        selectAllCb.addEventListener('change', function() {
+            rowCbs.forEach(cb => {
+                cb.checked = this.checked;
+            });
+            toggleBatchBtn();
+        });
+    }
+
+    // 單獨勾選時連動全選框的狀態
+    rowCbs.forEach(cb => {
+        cb.addEventListener('change', function() {
+            if (!this.checked && selectAllCb) {
+                selectAllCb.checked = false;
+            }
+            if (document.querySelectorAll('.row-checkbox:checked').length === rowCbs.length && selectAllCb) {
+                selectAllCb.checked = true;
+            }
+            toggleBatchBtn();
+        });
+    });
+
+    // 送出批量移除表單
+    if (btnBatchRemove) {
+        btnBatchRemove.addEventListener('click', function() {
+            const checked = document.querySelectorAll('.row-checkbox:checked');
+            if (checked.length === 0) return;
+            
+            if (confirm(`⚠️ 確定要批量移除選取的 ${checked.length} 項器材嗎？`)) {
+                const form = document.getElementById('batchRemoveForm');
+                
+                // 清除舊有的隱藏欄位
+                form.querySelectorAll('input[name="record_ids"]').forEach(e => e.remove());
+                
+                // 把勾選的 ID 塞進隱藏表單中
+                checked.forEach(cb => {
+                    let input = document.createElement('input');
+                    input.type = 'hidden';
+                    input.name = 'record_ids';
+                    input.value = cb.value;
+                    form.appendChild(input);
+                });
+                
+                form.submit();
+            }
+        });
+    }
+</script>
+{% endblock %}

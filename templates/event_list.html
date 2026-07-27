@@ -1,0 +1,71 @@
+<!-- event_list.html -->
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}活動進出場管理{% endblock %}
+
+{% block content %}
+<div class="fade-in-section">
+    <div class="row">
+        <div class="col-12">
+            <div class="p-4 recent-event-box bg-white shadow-sm rounded border mt-3">
+                <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+                    <h4 class="fw-bold mb-0 text-dark">📋 活動進出場管理</h4>
+                    <div class="d-flex gap-2">
+                        <!-- 💡 補上管理活動的按鈕 -->
+                        <a href="/admin/inventory/event/" target="_blank" class="btn btn-outline-dark btn-sm fw-bold shadow-sm">
+                            <i class="bi bi-gear-fill"></i> 管理活動
+                        </a>
+                        <a href="{% url 'event_new' %}" class="btn btn-primary btn-sm fw-bold shadow-sm">+ 登記新活動</a>
+                    </div>
+                </div>
+                
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0" id="eventTable">
+                        <!-- 💡 同樣套用 cursor-pointer 類別，讓滑鼠移過去時有淡藍色背景的回饋 -->
+                        <thead class="table-light border-bottom user-select-none text-nowrap">
+                            <tr>
+                                <th class="cursor-pointer" style="min-width: 100px;" onclick="sortTable(0)">建立順序 ↕</th>
+                                <th class="cursor-pointer" style="min-width: 120px;" onclick="sortTable(1)">活動編號 ↕</th>
+                                <th class="cursor-pointer" style="min-width: 160px;" onclick="sortTable(2)">活動名稱 ↕</th>
+                                <!-- 💡 新增地點表頭，索引順序為 3，後面的排序事件需加 1 -->
+                                <th class="cursor-pointer" style="min-width: 140px;" onclick="sortTable(3)">活動地點 ↕</th>
+                                <th class="cursor-pointer" style="min-width: 110px;" onclick="sortTable(4)">出場日期 ↕</th>
+                                <th class="cursor-pointer" style="min-width: 110px;" onclick="sortTable(5)">預定返場 ↕</th>
+                                <th class="cursor-pointer" style="min-width: 110px;" onclick="sortTable(6)">填表負責人 ↕</th>
+                                <th class="text-center" style="min-width: 100px;">操作</th>
+                                <th class="text-center" style="min-width: 100px;">匯出 Excel</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for event in events %} <!-- 在 event_list.html 是 events -->
+                            <tr>
+                                <td class="text-muted fw-bold">#{{ event.history_seq }}</td>
+                                <td class="fw-bold text-primary">{{ event.event_id }}</td>
+                                <td class="fw-bold text-dark">{{ event.name }}</td>
+                                <!-- 💡 渲染地點資料 -->
+                                <td class="text-secondary"><i class="bi bi-geo-alt-fill"></i> {{ event.location }}</td>
+                                <td>{{ event.date|date:"Y-m-d" }}</td>
+                                <td>{{ event.return_date|date:"Y-m-d" }}</td>
+                                <td><span class="badge bg-secondary text-white">{{ event.manager }}</span></td>
+                                
+                                <td class="text-center">
+                                    <a href="{% url 'event_manage' event.event_id %}" class="btn btn-sm btn-outline-primary px-3">清點/編輯</a>
+                                </td>
+                                <td class="text-center">
+                                    <a href="{% url 'export_event_excel' event.event_id %}" class="btn btn-sm btn-outline-success px-3">
+                                        <i class="bi bi-file-earmark-spreadsheet"></i>
+                                    </a>
+                                </td>
+                            </tr>
+                            {% empty %}
+                            <!-- 💡 欄位增加，合併儲存格改為 9 -->
+                            <tr><td colspan="9" class="text-center py-4 text-muted">目前還沒有登記活動</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

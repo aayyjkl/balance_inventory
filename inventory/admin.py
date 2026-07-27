@@ -1,0 +1,206 @@
+from django import forms
+from django.contrib import admin
+from .models import Equipment, EquipmentImage, EquipmentProperty, Event  # 💡 記得匯入新的 EquipmentProperty
+import openpyxl
+from openpyxl.styles import Font, PatternFill
+from django.http import HttpResponse
+from django.utils.safestring import mark_safe
+
+# ... (DatalistWidget 保持不變) ...
+
+# ==========================================
+# 💡 新增 1：自訂的 HTML5 Datalist 小工具
+# ==========================================
+# 💡 改回原生 HTML5 <datalist> 呼叫方式，並設定寬度為 65px
+class DatalistWidget(forms.TextInput):
+    def __init__(self, datalist, *args, **kwargs):
+        self.datalist = datalist
+        super().__init__(*args, **kwargs)
+
+    def render(self, name, value, attrs=None, renderer=None):
+        if attrs is None:
+            attrs = {}
+            
+        # 設定 datalist 的對應 ID
+        list_id = f"{name}_datalist"
+        attrs['list'] = list_id
+        
+        # 關閉瀏覽器歷史紀錄，減少原生選單閃爍的問題
+        attrs['autocomplete'] = 'off'
+        
+        # 💡 將寬度限制為 65px
+        current_style = attrs.get('style', '')
+        attrs['style'] = f"{current_style} width: 35px;".strip()
+        
+        # 1. 取得原生輸入框的 HTML，並強制轉為標準字串 (str)
+        input_html = str(super().render(name, value, attrs, renderer))
+        
+        # 2. 組裝 datalist 的 HTML
+        options = ''.join([f'<option value="{item}">' for item in self.datalist])
+        datalist_html = f'<datalist id="{list_id}">{options}</datalist>'
+        
+        # 3. 透過 mark_safe 宣告這段 HTML 是安全的
+        return mark_safe(input_html + datalist_html)
+
+# ==========================================
+# 💡 新增 2：動態抓取資料庫中出現過的所有單位 + 預設單位
+# ==========================================
+def get_all_units():
+    preset_units = ['台', '支', '顆', '條', '個', '捆', '組', '盒', '箱', '套', '盞', '具', '件', '張']
+    try:
+        from .models import Equipment, EquipmentProperty # 💡 修正查詢來源
+        existing_units = list(Equipment.objects.values_list('unit', flat=True).distinct())
+        existing_prop_units = list(EquipmentProperty.objects.values_list('unit', flat=True).distinct())
+        all_units = set(preset_units + existing_units + existing_prop_units)
+        return [u for u in all_units if u and str(u).strip()]
+    except Exception:
+        return preset_units
+
+class EquipmentImageInline(admin.TabularInline):
+    model = EquipmentImage
+    extra = 3
+    ordering = ['order']
+
+# ==========================================
+# 💡 新增：清冊資料的獨立表單與 Inline
+# ==========================================
+class EquipmentPropertyForm(forms.ModelForm):
+    class Meta:
+        model = EquipmentProperty
+        fields = '__all__'
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # 為財產單位加上下拉選單
+        available_units = get_all_units()
+        self.fields['unit'].widget = DatalistWidget(datalist=available_units)
+
+    def clean(self):
+        cleaned_data = super().clean()
+        has_tag = cleaned_data.get('has_property_tag')
+        
+        # 💡 防呆：如果勾了「包含財產標籤」，這些就變成必填
+        if has_tag:
+            required_fields = [
+                'category_no', 'start_seq', 'end_seq', 'summary', 'brand', 
+                'useful_life', 'unit', 'qty', 'account_date', 'purchase_date'
+            ]
+            for field in required_fields:
+                if not cleaned_data.get(field):
+                    self.add_error(field, '已勾選「包含財產標籤」，此欄位為必填。')
+        return cleaned_data
+
+# 使用 StackedInline 讓表單往下排列，比較好填寫
+class EquipmentPropertyInline(admin.StackedInline):
+    model = EquipmentProperty
+    form = EquipmentPropertyForm
+    extra = 0  # 預設不顯示空白表單，讓使用者按「新增」才跑出來
+
+class EquipmentAdminForm(forms.ModelForm):
+    # ==========================================
+    # 💡 1. 補回：將分類設定為「多選核取方塊」
+    # ==========================================
+    category = forms.MultipleChoiceField(
+        choices=Equipment.CATEGORY_CHOICES,
+        widget=forms.CheckboxSelectMultiple,  
+        label='器材分類',
+        required=False
+    )
+
+    class Meta:
+        model = Equipment
+        fields = '__all__'
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.instance and self.instance.category:
+            # 💡 容錯處理：讓舊的損壞資料進入編輯介面時，核取方塊依然能正確打勾
+            clean_cat = self.instance.category.replace('[', '').replace(']', '').replace("'", "").replace('"', '')
+            self.initial['category'] = [c.strip() for c in clean_cat.split(',') if c.strip()]
+        
+        available_units = get_all_units()
+        self.fields['unit'].widget = DatalistWidget(datalist=available_units)
+    
+    # ==========================================
+    # 💡 2. 補回：存檔時，把打勾的陣列用逗號重新接回乾淨的字串
+    # ==========================================
+    def clean_category(self):
+        category_list = self.cleaned_data.get('category')
+        return ','.join(category_list) if category_list else ''
+
+@admin.action(description="匯出選取的器材為 Excel (含財產標籤)")
+def export_equipment_to_excel(modeladmin, request, queryset):
+    # --- 1. 建立 HTTP 檔案下載回應 ---
+    response = HttpResponse(content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+    response['Content-Disposition'] = 'attachment; filename="equipment_inventory.xlsx"'
+
+    # --- 2. 建立 Excel 活頁簿與標題列 ---
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "器材與財產清冊"
+
+    # 定義表格的第一行標題
+    headers = [
+        "器材名稱", "廠牌與型號", "狀態", 
+        "分類編號", "起始序號", "結尾序號", 
+        "摘要", "廠牌", "耐用年限", 
+        "單位", "數量", "入帳日期", "購置日期"
+    ]
+    ws.append(headers)
+
+    # 美化標題列：粗體與淺灰底色
+    header_font = Font(bold=True)
+    header_fill = PatternFill(start_color="E0E0E0", end_color="E0E0E0", fill_type="solid")
+    for cell in ws[1]:
+        cell.font = header_font
+        cell.fill = header_fill
+
+    # --- 3. 處理資料與寫入 ---
+    # 如果一台機器有多筆清冊紀錄，會分開輸出成多列
+    for obj in queryset:
+        properties = obj.properties.all()
+        if properties.exists():
+            for p in properties:
+                row = [
+                    obj.name, obj.brand_model, obj.status,
+                    p.category_no, p.start_seq, p.end_seq,
+                    p.summary, p.brand, p.useful_life,
+                    p.unit, p.qty, p.account_date, p.purchase_date,
+                ]
+                ws.append(row)
+        else:
+            # 若無財產標籤資料，則後面留空
+            row = [obj.name, obj.brand_model, obj.status, "", "", "", "", "", "", "", "", "", ""]
+            ws.append(row)
+
+    # 將生成的 Excel 存入 response 中回傳給瀏覽器下載
+    wb.save(response)
+    return response
+
+@admin.register(Equipment)
+class EquipmentAdmin(admin.ModelAdmin):
+    form = EquipmentAdminForm  
+    list_display = ('name', 'brand_model', 'category', 'status', 'total_quantity', 'unit')
+    search_fields = ('name', 'brand_model', 'category')
+    list_filter = ('status', 'category')
+    
+    # 💡 將新的 EquipmentPropertyInline 加入子表單
+    inlines = [EquipmentImageInline, EquipmentPropertyInline]
+    
+    # 💡 刪除原本的「財產標籤資料」區塊
+    fieldsets = (
+        ('基本資訊', {
+            'fields': ('name', 'brand_model', 'category', 'status', 'total_quantity', 'available_qty', 'unit', 'remark')
+        }),
+    )
+    actions = [export_equipment_to_excel]
+
+# ... (最下方的 EventAdmin 保持不變) ...
+
+# 💡 將這段補回檔案的最下方，讓「活動」重新顯示在 Django 後台
+@admin.register(Event)
+class EventAdmin(admin.ModelAdmin):
+    # 💡 將 location 加入列表
+    list_display = ('event_id', 'name', 'location', 'date', 'manager')
+    search_fields = ('event_id', 'name', 'location', 'manager')
+    list_filter = ('date',)
