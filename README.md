@@ -66,6 +66,8 @@ balance_inventory 是一套使用 Django 開發的社團器材與活動管理系
 
 開啟瀏覽器後，前往 http://127.0.0.1:8000/ 即可使用。
 
+若要正式部署請套用到 WSGI 或 ASGI 伺服器上(ex : nginx)，且記得把```Debug=True```改為```False```。
+
 ## 專案結構
 
 - inventory/：器材、活動與借用相關模型與視圖
