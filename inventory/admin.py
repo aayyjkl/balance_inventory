@@ -140,6 +140,11 @@ def export_equipment_to_excel(modeladmin, request, queryset):
     wb = openpyxl.Workbook()
     ws = wb.active
     ws.title = "器材與財產清冊"
+    ws.page_setup.paperSize = ws.PAPERSIZE_A4
+    ws.page_setup.orientation = ws.ORIENTATION_LANDSCAPE
+    ws.sheet_properties.pageSetUpPr.fitToPage = True
+    ws.page_setup.fitToWidth = 1
+    ws.page_setup.fitToHeight = 0
 
     # 定義表格的第一行標題
     headers = [
@@ -151,7 +156,8 @@ def export_equipment_to_excel(modeladmin, request, queryset):
     ws.append(headers)
 
     # 美化標題列：粗體與淺灰底色
-    header_font = Font(bold=True)
+    base_font = Font(name="Noto Sans TC")
+    header_font = Font(name="Noto Sans TC", bold=True)
     header_fill = PatternFill(start_color="E0E0E0", end_color="E0E0E0", fill_type="solid")
     for cell in ws[1]:
         cell.font = header_font
@@ -174,6 +180,10 @@ def export_equipment_to_excel(modeladmin, request, queryset):
             # 若無財產標籤資料，則後面留空
             row = [obj.name, obj.brand_model, obj.status, "", "", "", "", "", "", "", "", "", ""]
             ws.append(row)
+
+    for row in ws.iter_rows(min_row=2):
+        for cell in row:
+            cell.font = base_font
 
     # 將生成的 Excel 存入 response 中回傳給瀏覽器下載
     wb.save(response)

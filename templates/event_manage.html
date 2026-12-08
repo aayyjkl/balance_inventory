@@ -93,62 +93,135 @@
                     <button type="button" class="btn btn-sm btn-outline-secondary ev-cat-btn" data-cat="其他">其他</button>
                 </div>
                 
-                <form method="POST" id="addEqForm" class="row g-2 align-items-center">
+                <form method="POST" id="addEqForm">
                     {% csrf_token %}
-                    <input type="hidden" name="action" value="add_equipment">
-                    
-                    <div class="col-12 col-md-7 mb-2 mb-md-0">
-                        <input type="text" id="eqSearchInput" class="form-control mb-2 border-secondary shadow-sm" placeholder="🔍 輸入關鍵字快速搜尋器材名稱或型號...">
-                        <select name="equipment_id" id="eqSelect" class="form-select shadow-sm" required>
-                            <option value="" selected>-- 請選擇要新增的器材 --</option>
+                    <input type="hidden" name="action" value="batch_add_equipment">
+                    <div id="batchAddHiddenInputs"></div>
+
+                    <div class="mb-2">
+                        <input type="text" id="eqSearchInput" class="form-control border-secondary shadow-sm" placeholder="🔍 輸入關鍵字快速搜尋器材名稱或型號...">
+                    </div>
+
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                        <div class="d-flex flex-wrap align-items-center gap-2">
+                            <span id="eqVisibleCount" class="small text-muted fw-bold">顯示 {{ available_equipments|length }} 項可用器材</span>
+                            <span class="badge bg-danger text-white shadow-sm text-wrap text-start eq-return-reminder">
+                                ⚠️ 提醒：活動使用中之器材須完成返場點收後，才可於其他活動再次新增
+                            </span>
+                        </div>
+                        <div class="d-flex gap-2">
+                            <button type="button" id="btnOnlySelected" class="btn btn-sm btn-outline-primary">
+                                <i class="bi bi-check2-square me-1"></i>僅看已勾選
+                            </button>
+                            <button type="button" id="btnClearSelected" class="btn btn-sm btn-outline-secondary" disabled>
+                                清除勾選
+                            </button>
+                        </div>
+                    </div>
+
+                    <div id="eqPickerWorkspace" class="eq-picker-workspace mb-3">
+                        <div id="eqPickerList" class="eq-picker-list border rounded-3">
                             {% for eq in available_equipments %}
-                            <option value="{{ eq.id }}" 
-                                    data-max="{{ eq.available_qty }}" 
-                                    data-cat="{{ eq.category }}"
-                                    data-name="{{ eq.name }} - {{ eq.brand_model }}"
-                                    data-img="{% if eq.images.first %}{{ eq.images.first.image.url }}{% else %}{% static 'img/default.jpg' %}{% endif %}"
-                                    data-remark="{{ eq.remark|default_if_none:'無備註說明資訊。' }}">
-                                {{ eq.name }} - {{ eq.brand_model }} (可用庫存: {{ eq.available_qty }} {{ eq.unit }})
-                            </option>
+                            <div class="eq-picker-item"
+                                 data-eq-id="{{ eq.id }}"
+                                 data-max="{{ eq.available_qty }}"
+                                 data-unit="{{ eq.unit }}"
+                                 data-cat="{{ eq.category }}"
+                                 data-title="{{ eq.name }}"
+                                 data-brand="{{ eq.brand_model }}"
+                                 data-name="{{ eq.name }} - {{ eq.brand_model }}"
+                                 data-search="{{ eq.name }} {{ eq.brand_model }}"
+                                 data-img="{% if eq.images.first %}{{ eq.images.first.image.url }}{% else %}{% static 'img/default.jpg' %}{% endif %}"
+                                 data-remark="{{ eq.remark|default_if_none:'無備註說明資訊。' }}">
+                                <div class="eq-picker-row">
+                                    <div class="form-check m-0 pt-1">
+                                        <input type="checkbox" class="form-check-input border-secondary eq-picker-cb"
+                                               id="eqCb_{{ eq.id }}" data-eq-id="{{ eq.id }}">
+                                    </div>
+                                    <div class="eq-picker-info">
+                                        <div class="fw-bold text-dark">{{ eq.name }}</div>
+                                        {% if eq.brand_model %}
+                                        <div class="small text-muted">{{ eq.brand_model }}</div>
+                                        {% endif %}
+                                        <div class="d-flex flex-wrap align-items-center gap-1 mt-1">
+                                            {% for cat in eq.category_list %}
+                                                {% if cat == '燈光' %}
+                                                <span class="badge bg-warning text-dark badge-xs">{{ cat }}</span>
+                                                {% elif cat == '音響' %}
+                                                <span class="badge bg-info text-dark badge-xs">{{ cat }}</span>
+                                                {% elif cat == '常用' %}
+                                                <span class="badge bg-success text-white badge-xs">{{ cat }}</span>
+                                                {% else %}
+                                                <span class="badge bg-secondary text-white badge-xs">{{ cat }}</span>
+                                                {% endif %}
+                                            {% empty %}
+                                                <span class="badge bg-secondary text-white badge-xs">未分類</span>
+                                            {% endfor %}
+                                            <span class="small text-muted ms-1">可用：<strong class="text-primary">{{ eq.available_qty }}</strong> {{ eq.unit }}</span>
+                                        </div>
+                                        {% if eq.remark %}
+                                        <div class="small text-muted text-truncate mt-1 eq-picker-remark-snippet" title="{{ eq.remark }}">
+                                            <i class="bi bi-chat-left-dots me-1"></i>{{ eq.remark }}
+                                        </div>
+                                        {% endif %}
+                                    </div>
+                                    <div class="eq-picker-controls">
+                                        <button type="button" class="btn btn-sm btn-outline-secondary eq-preview-btn text-nowrap"
+                                                data-eq-id="{{ eq.id }}" title="預覽照片與備註">
+                                            <i class="bi bi-eye"></i> 預覽
+                                        </button>
+                                        <div class="input-group input-group-sm eq-picker-qty-group shadow-sm">
+                                            <span class="input-group-text bg-light fw-bold">數量</span>
+                                            <input type="number" class="form-control eq-picker-qty"
+                                                   data-eq-id="{{ eq.id }}"
+                                                   min="1" max="{{ eq.available_qty }}"
+                                                   value="{{ eq.available_qty }}"
+                                                   inputmode="numeric" pattern="[0-9]*" disabled>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="eq-qty-feedback text-danger small fw-bold mt-1 d-none"></div>
+                            </div>
                             {% endfor %}
-                        </select>
-                    </div>
-                    
-                    <div class="col-8 col-md-3">
-                        <div class="input-group shadow-sm">
-                            <span class="input-group-text bg-light fw-bold">數量</span>
-                            <input type="number" name="checkout_qty" id="qtyInput" class="form-control" min="1" inputmode="numeric" pattern="[0-9]*" required>
-                        </div>
-                    </div>
-                    
-                    <div class="col-4 col-md-2">
-                        <button type="submit" class="btn btn-success w-100 fw-bold shadow-sm">加入</button>
-                    </div>
-                </form>
-
-                <div id="equipmentPreview" class="p-3 bg-light border border-secondary-subtle shadow-sm rounded-3 mt-3 d-none">
-                    <div class="equipment-preview-layout">
-                        <!-- 標題區 -->
-                        <div class="equipment-preview-info">
-                            <div id="previewBadgeContainer" class="d-flex flex-wrap align-items-center gap-1 mb-2"></div>
-                            <div id="previewName" class="fw-bold text-dark fs-5 mb-2"></div>
-                        </div>
-
-                        <!-- 圖片區 -->
-                        <div class="equipment-preview-media">
-                            <div id="previewImgContainer" class="preview-img-container d-none">
-                                <img id="previewImg" src="" class="preview-img">
+                            <div id="eqPickerEmpty" class="text-center py-4 text-muted {% if available_equipments %}d-none{% endif %}">
+                                {% if available_equipments %}
+                                ❌ 找不到符合條件的可借出器材
+                                {% else %}
+                                目前沒有可供借出的器材
+                                {% endif %}
                             </div>
                         </div>
 
-                        <!-- 備註區 -->
-                        <div class="equipment-preview-remark text-secondary small">
-                            <hr class="mt-1 mb-2">
-                            <div class="mb-1"><i class="bi bi-chat-left-dots-fill text-muted me-1"></i> 備註：</div>
-                            <div id="previewRemark" class="mt-1 text-dark preview-remark">無備註說明資訊。</div>
+                        <div id="equipmentPreview" class="eq-picker-preview p-3 bg-light border border-secondary-subtle shadow-sm rounded-3 d-none">
+                            <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                                <div class="min-w-0">
+                                    <div id="previewName" class="fw-bold text-dark fs-6"></div>
+                                    <div id="previewBrand" class="small text-muted"></div>
+                                </div>
+                                <button type="button" id="btnClosePreview" class="btn-close flex-shrink-0" aria-label="關閉預覽" title="關閉預覽"></button>
+                            </div>
+                            <div id="previewBadgeContainer" class="d-flex flex-wrap align-items-center gap-1 mb-2"></div>
+                            <div id="previewImgContainer" class="preview-img-container mb-2 d-none">
+                                <img id="previewImg" src="" class="preview-img" alt="器材預覽照片">
+                            </div>
+                            <div class="text-secondary small">
+                                <hr class="mt-1 mb-2">
+                                <div class="mb-1"><i class="bi bi-chat-left-dots-fill text-muted me-1"></i> 備註：</div>
+                                <div id="previewRemark" class="mt-1 text-dark preview-remark">無備註說明資訊。</div>
+                            </div>
                         </div>
                     </div>
-                </div>
+
+                    <div class="eq-picker-footer d-flex flex-wrap justify-content-between align-items-center gap-2 pt-2 border-top">
+                        <div class="small text-dark fw-bold">
+                            已勾選 <span id="selectedCountNum" class="text-success fs-6">0</span> 項器材
+                            <span id="hiddenSelectedHint" class="small text-warning fw-bold ms-1 d-none"></span>
+                        </div>
+                        <button type="submit" id="btnBatchAdd" class="btn btn-success fw-bold shadow-sm px-4" disabled>
+                            <i class="bi bi-plus-circle-fill me-1"></i>批量加入 (<span id="btnBatchAddCount">0</span>)
+                        </button>
+                    </div>
+                </form>
             </div>
         </div>
         
@@ -175,6 +248,7 @@
                             <input type="checkbox" class="form-check-input border-secondary" id="selectAllCb">
                         </th>
                         <th class="minw-180">器材統稱 / 型號</th>
+                        <th class="minw-110">分類</th>
                         <th class="minw-70">攜出</th>
                         <th class="minw-90">點收返場</th>
                         <th class="minw-200">備註</th>
@@ -193,6 +267,23 @@
                         <td>
                             <span class="fw-bold text-dark d-block">{{ record.equipment.name }}</span>
                             <span class="small text-muted">{{ record.equipment.brand_model }}</span>
+                        </td>
+                        <td>
+                            <div class="d-flex flex-wrap gap-1">
+                                {% for cat in record.equipment.category_list %}
+                                    {% if cat == '燈光' %}
+                                    <span class="badge bg-warning text-dark">{{ cat }}</span>
+                                    {% elif cat == '音響' %}
+                                    <span class="badge bg-info text-dark">{{ cat }}</span>
+                                    {% elif cat == '常用' %}
+                                    <span class="badge bg-success text-white">{{ cat }}</span>
+                                    {% else %}
+                                    <span class="badge bg-secondary text-white">{{ cat }}</span>
+                                    {% endif %}
+                                {% empty %}
+                                    <span class="badge bg-secondary text-white">未分類</span>
+                                {% endfor %}
+                            </div>
                         </td>
                         <td class="fs-5">{{ record.checkout_qty }}</td>
                         <td>
@@ -223,8 +314,7 @@
                         </td>
                     </tr>
                     {% empty %}
-                    <!-- 💡 增加了一格 colspan，所以從 6 改成 7 -->
-                    <tr><td colspan="7" class="text-center py-4 text-muted">清單內尚未加入任何器材</td></tr>
+                    <tr><td colspan="8" class="text-center py-4 text-muted">清單內尚未加入任何器材</td></tr>
                     {% endfor %}
                 </tbody>
             </table>
@@ -245,18 +335,31 @@ document.addEventListener('DOMContentLoaded', function() {
     const btnSaveHome = document.getElementById('btn-save-home');
     const dateOutElem = document.getElementById('dateOut');
     const dateInElem = document.getElementById('dateIn');
-    const eqSelect = document.getElementById('eqSelect');
-    const qtyInput = document.getElementById('qtyInput');
     const evCatBtns = document.querySelectorAll('.ev-cat-btn');
-
-    let originalEquipmentOptions = [];
-    let defaultEqOption = null;
+    const addEqForm = document.getElementById('addEqForm');
+    const batchAddHiddenInputs = document.getElementById('batchAddHiddenInputs');
+    const eqPickerWorkspace = document.getElementById('eqPickerWorkspace');
+    const eqPickerList = document.getElementById('eqPickerList');
+    const eqPickerEmpty = document.getElementById('eqPickerEmpty');
     const eqSearchInput = document.getElementById('eqSearchInput');
+    const eqVisibleCount = document.getElementById('eqVisibleCount');
+    const btnOnlySelected = document.getElementById('btnOnlySelected');
+    const btnClearSelected = document.getElementById('btnClearSelected');
+    const btnBatchAdd = document.getElementById('btnBatchAdd');
+    const btnBatchAddCount = document.getElementById('btnBatchAddCount');
+    const selectedCountNum = document.getElementById('selectedCountNum');
+    const hiddenSelectedHint = document.getElementById('hiddenSelectedHint');
     const previewBox = document.getElementById('equipmentPreview');
+    const btnClosePreview = document.getElementById('btnClosePreview');
     const previewBadgeContainer = document.getElementById('previewBadgeContainer');
     const previewName = document.getElementById('previewName');
+    const previewBrand = document.getElementById('previewBrand');
     const previewRemark = document.getElementById('previewRemark');
-    const dynamicQtyInput = document.getElementById('qtyInput');
+
+    let pickerItems = [];
+    let onlySelectedMode = false;
+    let activePreviewId = null;
+    const selectedEquipments = new Map();
 
     // 💡 防呆：即時檢查活動編號是否重複
     if (eventIdInput) {
@@ -292,78 +395,326 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 
-    if (eqSelect) {
-        let options = Array.from(eqSelect.options);
-        defaultEqOption = options.shift(); 
-        
-        options.sort((a, b) => {
-            let valA = (a.getAttribute('data-name') || '').trim();
-            let valB = (b.getAttribute('data-name') || '').trim();
-            let isNumA = /^\d+$/.test(valA);
-            let isNumB = /^\d+$/.test(valB);
-            
-            if (isNumA && isNumB) return parseInt(valA, 10) - parseInt(valB, 10);
-            else return valA.localeCompare(valB, 'zh-TW', {numeric: true});
+    function resetPreviewButtons() {
+        document.querySelectorAll('.eq-preview-btn').forEach(btn => {
+            btn.classList.remove('btn-secondary', 'active');
+            btn.classList.add('btn-outline-secondary');
+            btn.innerHTML = '<i class="bi bi-eye"></i> 預覽';
         });
-        
-        originalEquipmentOptions = options;
-        eqSelect.innerHTML = '';
-        eqSelect.appendChild(defaultEqOption);
-        originalEquipmentOptions.forEach(opt => eqSelect.appendChild(opt));
+    }
+
+    function closeEquipmentPreview() {
+        activePreviewId = null;
+        if (previewBox) previewBox.classList.add('d-none');
+        if (eqPickerWorkspace) eqPickerWorkspace.classList.remove('is-preview-open');
+        resetPreviewButtons();
+    }
+
+    function showEquipmentPreview(item) {
+        if (!item || !previewBox) return;
+        const eqId = item.getAttribute('data-eq-id');
+        const catStr = item.getAttribute('data-cat') || '未分類';
+        const title = item.getAttribute('data-title') || item.getAttribute('data-name') || '';
+        const brand = item.getAttribute('data-brand') || '';
+        const remark = item.getAttribute('data-remark') || '無備註說明資訊。';
+        const imgUrl = item.getAttribute('data-img') || '';
+
+        if (previewName) previewName.innerText = title;
+        if (previewBrand) {
+            previewBrand.innerText = brand;
+            previewBrand.classList.toggle('d-none', !brand);
+        }
+        if (previewRemark) previewRemark.innerText = remark;
+
+        const imgContainer = document.getElementById('previewImgContainer');
+        const previewImg = document.getElementById('previewImg');
+        if (imgUrl && imgContainer && previewImg) {
+            previewImg.src = imgUrl;
+            imgContainer.classList.remove('d-none');
+        } else if (imgContainer) {
+            imgContainer.classList.add('d-none');
+        }
+
+        if (previewBadgeContainer) {
+            previewBadgeContainer.innerHTML = '';
+            const categories = catStr
+                .replace(/[\[\]'\"]/g, '')
+                .split(',')
+                .map(c => c.trim())
+                .filter(c => c !== '');
+            if (categories.length === 0) {
+                const badge = document.createElement('span');
+                badge.className = 'badge bg-secondary text-white';
+                badge.style.fontSize = '0.85rem';
+                badge.innerText = '未分類';
+                previewBadgeContainer.appendChild(badge);
+            } else {
+                categories.forEach(cat => {
+                    const badge = document.createElement('span');
+                    badge.className = 'badge';
+                    badge.style.fontSize = '0.85rem';
+                    badge.innerText = cat;
+                    if (cat.includes('燈光')) badge.classList.add('bg-warning', 'text-dark');
+                    else if (cat.includes('常用')) badge.classList.add('bg-success', 'text-white');
+                    else if (cat.includes('音響')) badge.classList.add('bg-info', 'text-dark');
+                    else badge.classList.add('bg-secondary', 'text-white');
+                    previewBadgeContainer.appendChild(badge);
+                });
+            }
+        }
+
+        resetPreviewButtons();
+        const activeBtn = item.querySelector('.eq-preview-btn');
+        if (activeBtn) {
+            activeBtn.classList.remove('btn-outline-secondary');
+            activeBtn.classList.add('btn-secondary', 'active');
+            activeBtn.innerHTML = '<i class="bi bi-eye-slash"></i> 收合';
+        }
+
+        activePreviewId = eqId;
+        if (eqPickerWorkspace) eqPickerWorkspace.classList.add('is-preview-open');
+        previewBox.classList.remove('d-none');
+    }
+
+    if (btnClosePreview) {
+        btnClosePreview.addEventListener('click', closeEquipmentPreview);
+    }
+
+    function updateSelectionSummary() {
+        const totalSelected = selectedEquipments.size;
+        if (selectedCountNum) selectedCountNum.innerText = String(totalSelected);
+        if (btnBatchAddCount) btnBatchAddCount.innerText = String(totalSelected);
+        if (btnBatchAdd) btnBatchAdd.disabled = totalSelected === 0;
+        if (btnClearSelected) btnClearSelected.disabled = totalSelected === 0;
+
+        let hiddenSelected = 0;
+        pickerItems.forEach(item => {
+            const eqId = item.getAttribute('data-eq-id');
+            if (selectedEquipments.has(eqId) && item.classList.contains('d-none')) {
+                hiddenSelected++;
+            }
+        });
+
+        if (hiddenSelectedHint) {
+            if (hiddenSelected > 0) {
+                hiddenSelectedHint.innerText = `（含 ${hiddenSelected} 項目前被篩選隱藏）`;
+                hiddenSelectedHint.classList.remove('d-none');
+            } else {
+                hiddenSelectedHint.innerText = '';
+                hiddenSelectedHint.classList.add('d-none');
+            }
+        }
     }
 
     function applyEquipmentFilters() {
-        if (!eqSelect) return;
-        
+        if (!eqPickerList) return;
+
         const keyword = eqSearchInput ? eqSearchInput.value.toLowerCase().trim() : '';
         const btnAll = Array.from(evCatBtns).find(b => b.getAttribute('data-cat') === 'all');
         const specificBtns = Array.from(evCatBtns).filter(b => b.getAttribute('data-cat') !== 'all');
-        
+
         const isAll = btnAll ? btnAll.classList.contains('active') : true;
         const activeCats = specificBtns.filter(b => b.classList.contains('active')).map(b => b.getAttribute('data-cat'));
 
-        eqSelect.innerHTML = '';
-        eqSelect.appendChild(defaultEqOption);
-        defaultEqOption.innerText = "-- 請選擇要新增的器材 --";
-        defaultEqOption.selected = true;
-
         let matchCount = 0;
-        originalEquipmentOptions.forEach(opt => {
-            const optCatStr = opt.getAttribute('data-cat') || '';
-            const optNameStr = (opt.getAttribute('data-name') || '').toLowerCase();
-            
-            const itemCats = optCatStr
+        pickerItems.forEach(item => {
+            const eqId = item.getAttribute('data-eq-id');
+            const itemCatStr = item.getAttribute('data-cat') || '';
+            const itemSearchStr = (item.getAttribute('data-search') || '').toLowerCase();
+
+            const itemCats = itemCatStr
                 .replace(/[\[\]'\"]/g, '')
                 .split(',')
                 .map(cat => cat.trim())
                 .filter(Boolean);
 
             const passCat = isAll || activeCats.every(cat => itemCats.includes(cat));
-            const passKeyword = keyword === '' || optNameStr.includes(keyword);
+            const passKeyword = keyword === '' || itemSearchStr.includes(keyword);
+            const passOnlySelected = !onlySelectedMode || selectedEquipments.has(eqId);
 
-            if (passCat && passKeyword) {
-                eqSelect.appendChild(opt);
+            if (passCat && passKeyword && passOnlySelected) {
+                item.classList.remove('d-none');
                 matchCount++;
+            } else {
+                item.classList.add('d-none');
             }
         });
 
-        if (matchCount === 0) defaultEqOption.innerText = "❌ 找不到符合條件的器材";
-
-        if (dynamicQtyInput) {
-            dynamicQtyInput.value = '';
-            dynamicQtyInput.max = '';
+        if (eqVisibleCount) {
+            eqVisibleCount.innerText = `顯示 ${matchCount} / ${pickerItems.length} 項可用器材`;
         }
-        if (previewBox) previewBox.classList.add('d-none');
+        if (eqPickerEmpty) {
+            if (pickerItems.length === 0) {
+                eqPickerEmpty.innerText = '目前沒有可供借出的器材';
+                eqPickerEmpty.classList.remove('d-none');
+            } else if (matchCount === 0) {
+                eqPickerEmpty.innerText = onlySelectedMode && selectedEquipments.size === 0
+                    ? '尚未勾選任何器材'
+                    : '❌ 找不到符合條件的可借出器材';
+                eqPickerEmpty.classList.remove('d-none');
+            } else {
+                eqPickerEmpty.classList.add('d-none');
+            }
+        }
+
+        updateSelectionSummary();
+    }
+
+    function setItemFeedback(item, msg) {
+        const feedbackEl = item.querySelector('.eq-qty-feedback');
+        if (!feedbackEl) return;
+        if (msg) {
+            feedbackEl.innerText = msg;
+            feedbackEl.classList.remove('d-none');
+        } else {
+            feedbackEl.innerText = '';
+            feedbackEl.classList.add('d-none');
+        }
+    }
+
+    if (eqPickerList) {
+        pickerItems = Array.from(eqPickerList.querySelectorAll('.eq-picker-item'));
+        pickerItems.sort((a, b) => {
+            const valA = (a.getAttribute('data-name') || '').trim();
+            const valB = (b.getAttribute('data-name') || '').trim();
+            const isNumA = /^\d+$/.test(valA);
+            const isNumB = /^\d+$/.test(valB);
+            if (isNumA && isNumB) return parseInt(valA, 10) - parseInt(valB, 10);
+            return valA.localeCompare(valB, 'zh-TW', {numeric: true});
+        });
+        pickerItems.forEach(item => eqPickerList.insertBefore(item, eqPickerEmpty));
+
+        pickerItems.forEach(item => {
+            const eqId = item.getAttribute('data-eq-id');
+            const maxQty = parseInt(item.getAttribute('data-max'), 10) || 1;
+            const unit = item.getAttribute('data-unit') || '';
+            const eqName = item.getAttribute('data-name') || '';
+            const cb = item.querySelector('.eq-picker-cb');
+            const qtyInput = item.querySelector('.eq-picker-qty');
+            const infoArea = item.querySelector('.eq-picker-info');
+            const previewBtn = item.querySelector('.eq-preview-btn');
+
+            if (infoArea && cb) {
+                infoArea.addEventListener('click', function() {
+                    cb.checked = !cb.checked;
+                    cb.dispatchEvent(new Event('change'));
+                });
+            }
+
+            if (previewBtn) {
+                previewBtn.addEventListener('click', function(e) {
+                    e.stopPropagation();
+                    if (activePreviewId === eqId) {
+                        closeEquipmentPreview();
+                    } else {
+                        showEquipmentPreview(item);
+                    }
+                });
+            }
+
+            if (cb && qtyInput) {
+                cb.addEventListener('change', function() {
+                    if (this.checked) {
+                        qtyInput.disabled = false;
+                        let currentVal = parseInt(qtyInput.value, 10);
+                        if (Number.isNaN(currentVal) || currentVal < 1) {
+                            currentVal = maxQty;
+                        } else if (currentVal > maxQty) {
+                            currentVal = maxQty;
+                        }
+                        qtyInput.value = currentVal;
+                        item.classList.add('is-selected');
+                        selectedEquipments.set(eqId, {
+                            qty: currentVal,
+                            max: maxQty,
+                            unit: unit,
+                            name: eqName
+                        });
+                        setItemFeedback(item, '');
+                    } else {
+                        qtyInput.disabled = true;
+                        item.classList.remove('is-selected');
+                        selectedEquipments.delete(eqId);
+                        setItemFeedback(item, '');
+                        if (onlySelectedMode) {
+                            applyEquipmentFilters();
+                            return;
+                        }
+                    }
+                    updateSelectionSummary();
+                });
+
+                qtyInput.addEventListener('input', function() {
+                    if (!cb.checked) return;
+                    const rawVal = this.value.trim();
+                    if (rawVal === '') {
+                        setItemFeedback(item, '');
+                        return;
+                    }
+                    const parsed = parseInt(rawVal, 10);
+                    if (Number.isNaN(parsed)) return;
+
+                    if (parsed > maxQty) {
+                        this.value = maxQty;
+                        selectedEquipments.set(eqId, {
+                            qty: maxQty,
+                            max: maxQty,
+                            unit: unit,
+                            name: eqName
+                        });
+                        setItemFeedback(item, `⚠️ 超過可用庫存（上限 ${maxQty} ${unit}），已自動校正`);
+                    } else if (parsed < 1) {
+                        selectedEquipments.set(eqId, {
+                            qty: 1,
+                            max: maxQty,
+                            unit: unit,
+                            name: eqName
+                        });
+                        setItemFeedback(item, `⚠️ 攜出數量最少為 1 ${unit}`);
+                    } else {
+                        selectedEquipments.set(eqId, {
+                            qty: parsed,
+                            max: maxQty,
+                            unit: unit,
+                            name: eqName
+                        });
+                        setItemFeedback(item, '');
+                    }
+                });
+
+                qtyInput.addEventListener('change', function() {
+                    if (!cb.checked) return;
+                    let parsed = parseInt(this.value, 10);
+                    if (Number.isNaN(parsed) || parsed < 1) {
+                        parsed = 1;
+                        this.value = 1;
+                        setItemFeedback(item, `⚠️ 攜出數量最少為 1 ${unit}，已自動校正`);
+                    } else if (parsed > maxQty) {
+                        parsed = maxQty;
+                        this.value = maxQty;
+                        setItemFeedback(item, `⚠️ 超過可用庫存（上限 ${maxQty} ${unit}），已自動校正`);
+                    }
+                    selectedEquipments.set(eqId, {
+                        qty: parsed,
+                        max: maxQty,
+                        unit: unit,
+                        name: eqName
+                    });
+                });
+            }
+        });
+
+        applyEquipmentFilters();
     }
 
     if (eqSearchInput) {
         eqSearchInput.addEventListener('input', applyEquipmentFilters);
     }
 
-    if (evCatBtns.length > 0 && eqSelect) {
+    if (evCatBtns.length > 0 && eqPickerList) {
         const btnAll = Array.from(evCatBtns).find(b => b.getAttribute('data-cat') === 'all');
         const specificBtns = Array.from(evCatBtns).filter(b => b.getAttribute('data-cat') !== 'all');
-        
+
         evCatBtns.forEach(btn => {
             btn.addEventListener('click', function() {
                 const targetCat = this.getAttribute('data-cat');
@@ -387,67 +738,61 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 
-    if (eqSelect) {
-        eqSelect.addEventListener('change', function() {
-            const selectedOpt = this.options[this.selectedIndex];
-            if (this.value === "") {
-                if (previewBox) previewBox.classList.add('d-none');
-                if (dynamicQtyInput) { 
-                    dynamicQtyInput.max = ''; 
-                    dynamicQtyInput.value = ''; 
-                }
-                return;
-            }
-            
-            const catStr = selectedOpt.getAttribute('data-cat') || '未分類';
-            const name = selectedOpt.getAttribute('data-name') || '';
-            const remark = selectedOpt.getAttribute('data-remark') || '無備註說明資訊。';
-            const maxQty = selectedOpt.getAttribute('data-max') || '';
-            const imgUrl = selectedOpt.getAttribute('data-img') || '';
-            
-            if (previewName) previewName.innerText = name;
-            if (previewRemark) previewRemark.innerText = remark;
-            
-            const imgContainer = document.getElementById('previewImgContainer');
-            const previewImg = document.getElementById('previewImg');
-            if (imgUrl && imgContainer && previewImg) {
-                previewImg.src = imgUrl;
-                imgContainer.classList.remove('d-none');
-            } else if (imgContainer) {
-                imgContainer.classList.add('d-none');
-            }
-            
-            if (previewBadgeContainer) {
-                previewBadgeContainer.innerHTML = ''; 
-                const categories = catStr.split(',').map(c => c.trim()).filter(c => c !== '');
-                categories.forEach(cat => {
-                    const badge = document.createElement('span');
-                    badge.className = 'badge'; 
-                    badge.style.fontSize = '0.85rem';
-                    badge.innerText = cat;
-                    if (cat.includes('燈光')) badge.classList.add('bg-warning', 'text-dark');
-                    else if (cat.includes('常用')) badge.classList.add('bg-success');
-                    else if (cat.includes('音響')) badge.classList.add('bg-info', 'text-dark');
-                    else badge.classList.add('bg-secondary');
-                    previewBadgeContainer.appendChild(badge);
-                });
-            }
-            
-            if (previewBox) previewBox.classList.remove('d-none');
-            if (dynamicQtyInput) { 
-                dynamicQtyInput.max = maxQty; 
-                dynamicQtyInput.value = maxQty; 
-            }
+    if (btnOnlySelected) {
+        btnOnlySelected.addEventListener('click', function() {
+            onlySelectedMode = !onlySelectedMode;
+            this.classList.toggle('active', onlySelectedMode);
+            this.classList.toggle('btn-primary', onlySelectedMode);
+            this.classList.toggle('btn-outline-primary', !onlySelectedMode);
+            applyEquipmentFilters();
         });
     }
 
-    if (qtyInput) {
-        qtyInput.addEventListener('input', function(e) {
-            let currentMax = parseInt(qtyInput.max, 10);
-            if (parseInt(e.target.value, 10) > currentMax) {
-                alert("‼️ 數量超出上限，目前僅剩 " + currentMax + " 個");
-                e.target.value = currentMax;
+    if (btnClearSelected) {
+        btnClearSelected.addEventListener('click', function() {
+            selectedEquipments.clear();
+            pickerItems.forEach(item => {
+                const cb = item.querySelector('.eq-picker-cb');
+                const qtyInput = item.querySelector('.eq-picker-qty');
+                const maxQty = item.getAttribute('data-max') || '1';
+                if (cb) cb.checked = false;
+                if (qtyInput) {
+                    qtyInput.disabled = true;
+                    qtyInput.value = maxQty;
+                }
+                item.classList.remove('is-selected');
+                setItemFeedback(item, '');
+            });
+            if (onlySelectedMode && btnOnlySelected) {
+                onlySelectedMode = false;
+                btnOnlySelected.classList.remove('active', 'btn-primary');
+                btnOnlySelected.classList.add('btn-outline-primary');
             }
+            applyEquipmentFilters();
+        });
+    }
+
+    if (addEqForm && batchAddHiddenInputs) {
+        addEqForm.addEventListener('submit', function(e) {
+            if (selectedEquipments.size === 0) {
+                e.preventDefault();
+                alert('請至少勾選一項要新增的器材！');
+                return;
+            }
+            batchAddHiddenInputs.innerHTML = '';
+            selectedEquipments.forEach((info, eqId) => {
+                const idInput = document.createElement('input');
+                idInput.type = 'hidden';
+                idInput.name = 'equipment_ids';
+                idInput.value = eqId;
+                batchAddHiddenInputs.appendChild(idInput);
+
+                const qtyHidden = document.createElement('input');
+                qtyHidden.type = 'hidden';
+                qtyHidden.name = `qty_${eqId}`;
+                qtyHidden.value = String(info.qty);
+                batchAddHiddenInputs.appendChild(qtyHidden);
+            });
         });
     }
 
