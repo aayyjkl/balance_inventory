@@ -21,6 +21,13 @@
 - **統一列印版面與字體規格**：活動器材清冊與後台財產總清冊 Excel 匯出皆預設為 **A4 橫向**、**Excel 預設窄邊界**、單頁寬縮放、指定 `Noto Sans TC` 字體，並加上換頁自動重複標題列（`print_title_rows`）與底部置中頁碼（`第 &P 頁 / 共 &N 頁`）。
 - **自動欄寬與手寫點收友善格式**：兩支匯出功能改依全形／半形字元自動計算各欄顯示寬度並啟用自動換行，避免文字被截斷；活動清冊中點收數量為 `0` 的儲存格改為留白並加上細框線與深色底線，方便印出後手寫點收。
 
+### 資訊安全強化 (Security)
+- **金鑰分離與環境變數設定**：移除 [settings.py](config/settings.py) 內硬編碼的預設金鑰，改由專案根目錄 `.env` 或環境變數讀取 `DJANGO_SECRET_KEY`，並新增 `.env.example` 設定範本與正式環境未設金鑰阻擋機制；同步補齊瀏覽器安全標頭（`SECURE_CONTENT_TYPE_NOSNIFF`、`X_FRAME_OPTIONS = 'DENY'`、`SESSION_COOKIE_HTTPONLY`、`SECURE_REFERRER_POLICY`）與 `DJANGO_SECURE_SSL` HTTPS 開關。
+- **消除前端 XSS 與注入風險**：
+  - `equipment_list` 改於後端組裝資料並以 Django `json_script` 安全序列化輸出，移除模板內手刻 JS 物件拼接與 `innerHTML` 圖片標籤插值，改用 `document.createElement` 與圖片路徑白名單驗證。
+  - [base.html](templates/base.html) 系統提示改由純資料節點交由 `main.js` 讀取，移除行內 `<script>alert(...)</script>` 拼接；[event_manage.html](templates/event_manage.html) 狀態徽章改採 `textContent` 安全建構並驗證預覽圖片路徑。
+- **Excel 公式注入防護與 AJAX 回應最佳化**：兩支 Excel 匯出功能新增 `_safe_excel_text` 防護開頭為 `=`、`+`、`-`、`@` 之文字被誤判為公式；`event_manage` 之 `update_row` AJAX 請求改回傳輕量 `JsonResponse`。
+
 ### 效能、測試與文件 (Performance, Tests & Docs)
 - **查詢效能優化**：為 `event_manage` 與 `export_event_excel` 補齊 `select_related('equipment')` 及 `prefetch_related('images')`。
 - **操作說明書同步更新**：全面更新 [manual.html](templates/manual.html) 四大章節內容以涵蓋本次所有新功能與列印／操作細節。
@@ -28,6 +35,14 @@
 
 ---
 
-## [v1.1.0]
+## [v1.1.0] - 2026-07-28 (Tag: `Releases-1.1.0`)
 
-- 基準版本：具備器材總表（磚格／清單雙檢視、多圖輪播與財產清冊）、活動進出場管理、失焦自動存檔點收、批量移除、儀表板統計、深淺色三模式切換及系統操作說明書。
+- 修復已知的安全漏洞。
+- 更改 `equipment_list` 的標題列排版樣式。
+- 更改 `event_manage` 選擇器材後出現的器材資料排版樣式。
+
+---
+
+## [v1.0.0] - 2026-07-28 (Tag: `Release`)
+
+- 1.0 正式版發佈：具備器材總表（磚格／清單雙檢視、多圖 WEBP 壓縮輪播與財產清冊）、活動進出場管理、失焦自動存檔點收、儀表板統計、深淺色三模式切換、Excel 匯出與操作說明書。

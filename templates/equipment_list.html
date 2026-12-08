@@ -287,47 +287,6 @@
     </div>
 </div>
 
-<script>
-window.defaultImgPath = "{% static 'img/default.jpg' %}";
-window.rawEquipmentData = {
-    {% for eq in equipments %}
-    "{{ eq.id }}": {
-        id: "{{ eq.id }}",
-        name: "{{ eq.name|escapejs }}",
-        brand_model: "{{ eq.brand_model|escapejs }}",
-        status: "{{ eq.status }}",
-        available: "{{ eq.available_qty }}",
-        total: "{{ eq.total_quantity }}",
-        unit: "{{ eq.unit }}",
-        remark: "{{ eq.remark|escapejs }}",
-        categories: [{% for c in eq.category_list %}"{{ c }}"{% if not forloop.last %},{% endif %}{% endfor %}],
-        // 💡 統一抓取依據順序排列好的圖片
-        images: [
-            {% for img in eq.images.all %}
-            "{{ img.image.url }}"{% if not forloop.last %},{% endif %}
-            {% endfor %}
-        ],
-        // 💡 匯入財產標籤 (沒有資料時預設傳入 N/A)
-        // 💡 修正：將 prop 改為陣列，遍歷所有屬於該器材的清冊紀錄
-        prop: [
-            {% for p in eq.properties.all %}
-            {
-                has_tag: "{{ p.has_property_tag|yesno:'true,false' }}",
-                category_no: "{{ p.category_no|default:'N/A'|escapejs }}",
-                start_seq: "{{ p.start_seq|default:'N/A'|escapejs }}",
-                end_seq: "{{ p.end_seq|default:'N/A'|escapejs }}",
-                summary: "{{ p.summary|default:'N/A'|escapejs }}",
-                brand: "{{ p.brand|default:'N/A'|escapejs }}",
-                useful_life: "{{ p.useful_life|default:'N/A'|escapejs }}",
-                unit: "{{ p.unit|default:'N/A'|escapejs }}",
-                qty: "{{ p.qty|default:'N/A'|escapejs }}",
-                account_date: "{{ p.account_date|default:'N/A'|escapejs }}",
-                purchase_date: "{{ p.purchase_date|default:'N/A'|escapejs }}"
-            }{% if not forloop.last %},{% endif %}
-            {% endfor %}
-        ]
-    }{% if not forloop.last %},{% endif %}
-    {% endfor %}
-};
-</script>
+<div id="equipmentDataMeta" data-default-img="{% static 'img/default.jpg' %}" class="d-none"></div>
+{{ equipment_data|json_script:"equipment-data" }}
 {% endblock %}

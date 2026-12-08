@@ -12,19 +12,49 @@ https://docs.djangoproject.com/en/6.0/ref/settings/
 
 from pathlib import Path
 import os
+import sys
+from django.core.exceptions import ImproperlyConfigured
+from django.core.management.utils import get_random_secret_key
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
+def _load_dotenv(env_path):
+    """讀取專案根目錄 .env 檔並寫入未設定的環境變數。"""
+    if not env_path.is_file():
+        return
+    for raw_line in env_path.read_text(encoding='utf-8').splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith('#') or '=' not in line:
+            continue
+        key, value = line.split('=', 1)
+        key = key.strip()
+        value = value.strip().strip('"').strip("'")
+        if key:
+            os.environ.setdefault(key, value)
+
+
+_load_dotenv(BASE_DIR / '.env')
+
+
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/6.0/howto/deployment/checklist/
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY', 'django-insecure-9ss)!@s)*m815&fg8!2h*7o5qb5l@s)e3v$mo(jf82lrem)73x')
-
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = False
+
+# SECURITY WARNING: keep the secret key used in production secret!
+_env_secret_key = os.environ.get('DJANGO_SECRET_KEY', '').strip()
+_is_dev_cli = len(sys.argv) > 1 and sys.argv[1] in ('test', 'check') and '--deploy' not in sys.argv
+if _env_secret_key:
+    SECRET_KEY = _env_secret_key
+elif DEBUG or _is_dev_cli:
+    SECRET_KEY = get_random_secret_key()
+else:
+    raise ImproperlyConfigured(
+        '正式環境必須設定 DJANGO_SECRET_KEY 環境變數（或於專案根目錄建立 .env 檔案設定 DJANGO_SECRET_KEY）。'
+    )
 
 ALLOWED_HOSTS = ['localhost', '127.0.0.1', 'charlielai.pythonanywhere.com' , '192.168.0.20', ]
 
@@ -134,3 +164,18 @@ STATIC_ROOT = os.path.join(BASE_DIR, 'staticfiles')
 
 MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
+
+# 瀏覽器與 Cookie 安全防護設定
+SECURE_CONTENT_TYPE_NOSNIFF = True
+X_FRAME_OPTIONS = 'DENY'
+SESSION_COOKIE_HTTPONLY = True
+SESSION_COOKIE_SAMESITE = 'Lax'
+CSRF_COOKIE_SAMESITE = 'Lax'
+SECURE_REFERRER_POLICY = 'same-origin'
+
+if os.environ.get('DJANGO_SECURE_SSL', '').lower() in ('1', 'true', 'yes'):
+    SECURE_SSL_REDIRECT = True
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_HSTS_SECONDS = 31536000
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = True

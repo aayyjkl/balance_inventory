@@ -1,5 +1,5 @@
 import csv
-from django.http import HttpResponse
+from django.http import HttpResponse, JsonResponse
 from django.utils.http import content_disposition_header
 from django.utils.dateparse import parse_date
 from django.shortcuts import render, get_object_or_404, redirect
@@ -13,6 +13,16 @@ import unicodedata
 import openpyxl
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 from openpyxl.utils import get_column_letter
+
+
+def _safe_excel_text(value):
+    """防止匯出的文字欄位在 Excel 中被誤判為公式注入。"""
+    if value is None:
+        return ''
+    text = str(value)
+    if text and text[0] in ('=', '+', '-', '@', '\t', '\r'):
+        return f"'{text}"
+    return text
 
 
 def _excel_display_width(value):
@@ -103,8 +113,41 @@ def dashboard(request):
 # ==========================================
 def equipment_list(request):
     auto_heal_inventory()
-    equipments = Equipment.objects.all().prefetch_related('images')
-    return render(request, 'equipment_list.html', {'equipments': equipments})
+    equipments = list(Equipment.objects.all().prefetch_related('images', 'properties'))
+    equipment_data = {}
+    for eq in equipments:
+        equipment_data[str(eq.id)] = {
+            'id': str(eq.id),
+            'name': eq.name,
+            'brand_model': eq.brand_model,
+            'status': eq.status,
+            'available': str(eq.available_qty),
+            'total': str(eq.total_quantity),
+            'unit': eq.unit,
+            'remark': eq.remark or '',
+            'categories': eq.category_list,
+            'images': [img.image.url for img in eq.images.all()],
+            'prop': [
+                {
+                    'has_tag': 'true' if p.has_property_tag else 'false',
+                    'category_no': p.category_no or 'N/A',
+                    'start_seq': p.start_seq or 'N/A',
+                    'end_seq': p.end_seq or 'N/A',
+                    'summary': p.summary or 'N/A',
+                    'brand': p.brand or 'N/A',
+                    'useful_life': p.useful_life or 'N/A',
+                    'unit': p.unit or 'N/A',
+                    'qty': p.qty or 'N/A',
+                    'account_date': p.account_date or 'N/A',
+                    'purchase_date': p.purchase_date or 'N/A',
+                }
+                for p in eq.properties.all()
+            ],
+        }
+    return render(request, 'equipment_list.html', {
+        'equipments': equipments,
+        'equipment_data': equipment_data,
+    })
 
 # ==========================================
 # 3. 建立新活動
@@ -321,6 +364,12 @@ def event_manage(request, event_id):
                 record.save(update_fields=['checkin_qty', 'remark'])
                 equipment.available_qty = max(equipment.available_qty + diff, 0)
                 equipment.save(update_fields=['available_qty'])
+            if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+                return JsonResponse({
+                    'ok': True,
+                    'record_id': record.id,
+                    'checkin_qty': record.checkin_qty,
+                })
             
         elif action == 'delete_record':
             with transaction.atomic():
@@ -398,12 +447,12 @@ def export_event_excel(request, event_id):
     base_font = Font(name="Noto Sans TC")
     header_font = Font(name="Noto Sans TC", bold=True)
 
-    ws.append(['活動單號', event.event_id])
-    ws.append(['活動名稱', event.name])
-    ws.append(['活動地點', event.location])
+    ws.append(['活動單號', _safe_excel_text(event.event_id)])
+    ws.append(['活動名稱', _safe_excel_text(event.name)])
+    ws.append(['活動地點', _safe_excel_text(event.location)])
     ws.append(['出場日期', str(event.date)])
     ws.append(['預定返場', str(event.return_date)])
-    ws.append(['填表人', event.manager])
+    ws.append(['填表人', _safe_excel_text(event.manager)])
     for row_idx in range(1, 7):
         ws.cell(row=row_idx, column=1).font = base_font
         ws.cell(row=row_idx, column=2).font = base_font
@@ -431,12 +480,12 @@ def export_event_excel(request, event_id):
         status = '齊全' if r.checkout_qty <= r.checkin_qty else f'缺少 {r.checkout_qty - r.checkin_qty}'
         checkin_val = None if r.checkin_qty == 0 else r.checkin_qty
         ws.append([
-            r.equipment.name, 
-            r.equipment.brand_model, 
-            r.checkout_qty, 
-            checkin_val, 
-            status, 
-            r.remark or ''
+            _safe_excel_text(r.equipment.name),
+            _safe_excel_text(r.equipment.brand_model),
+            r.checkout_qty,
+            checkin_val,
+            _safe_excel_text(status),
+            _safe_excel_text(r.remark or ''),
         ])
         
         # 讓數字與狀態置中對齊，並套用表格框線與字體

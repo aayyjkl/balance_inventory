@@ -438,10 +438,12 @@ document.addEventListener('DOMContentLoaded', function() {
 
         const imgContainer = document.getElementById('previewImgContainer');
         const previewImg = document.getElementById('previewImg');
-        if (imgUrl && imgContainer && previewImg) {
-            previewImg.src = imgUrl;
+        const isSafeImgUrl = /^(?:\/(?!\/)|https?:\/\/)/i.test(String(imgUrl || '').trim());
+        if (isSafeImgUrl && imgContainer && previewImg) {
+            previewImg.src = imgUrl.trim();
             imgContainer.classList.remove('d-none');
         } else if (imgContainer) {
+            if (previewImg) previewImg.removeAttribute('src');
             imgContainer.classList.add('d-none');
         }
 
@@ -836,12 +838,16 @@ function updateRowStatus(inputElem) {
     const statusCell = inputElem.closest('tr').querySelector('.status-cell');
     
     if (!statusCell) return;
-    
+
+    const badge = document.createElement('span');
     if (val >= max) {
-        statusCell.innerHTML = '<span class="badge bg-success shadow-sm">✅ 齊全</span>';
+        badge.className = 'badge bg-success shadow-sm';
+        badge.textContent = '✅ 齊全';
     } else {
-        statusCell.innerHTML = `<span class="badge bg-danger shadow-sm">⚠️ 缺 ${max - val}</span>`;
+        badge.className = 'badge bg-danger shadow-sm';
+        badge.textContent = `⚠️ 缺 ${max - val}`;
     }
+    statusCell.replaceChildren(badge);
 }
 
 function triggerRowSave(recId) {

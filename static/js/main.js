@@ -5,7 +5,27 @@ let currentActiveIds = [];
 let currentIdIndex = -1; 
 
 document.addEventListener("DOMContentLoaded", function() {
-    
+    // 0. 安全讀取後端透過 json_script / data-* 傳遞的初始資料與系統訊息
+    const equipmentDataEl = document.getElementById('equipment-data');
+    if (equipmentDataEl) {
+        try {
+            window.rawEquipmentData = JSON.parse(equipmentDataEl.textContent || '{}');
+        } catch (err) {
+            window.rawEquipmentData = {};
+        }
+    }
+    const equipmentMetaEl = document.getElementById('equipmentDataMeta');
+    if (equipmentMetaEl) {
+        window.defaultImgPath = equipmentMetaEl.getAttribute('data-default-img') || '';
+    }
+
+    document.querySelectorAll('#djangoMessagesData [data-django-message]').forEach(el => {
+        const msg = el.getAttribute('data-django-message');
+        if (msg) {
+            alert(msg);
+        }
+    });
+
     // 1. 表單防呆確認
     const confirmForms = document.querySelectorAll('.needs-confirmation');
     confirmForms.forEach(form => {
@@ -608,30 +628,53 @@ function openDetailModal(eqId) {
         catContainer.appendChild(span);
     });
     
-    // 圖片輪播處理
+    // 圖片輪播處理（使用安全 DOM API 與網址白名單，避免 XSS 注入）
     const carouselInner = document.getElementById('carouselImageContainer');
     const indContainer = document.getElementById('carouselIndicators');
-    
-    carouselInner.innerHTML = '';
-    if(indContainer) indContainer.innerHTML = '';
-    
-    if (data.images.length === 0) {
-        carouselInner.innerHTML = `
-            <div class="carousel-item active h-100">
-                <img src="${window.defaultImgPath}" class="w-100 h-100 object-fit-contain" alt="預設照片">
-            </div>`;
+    const fallbackImgUrl = /^(?:\/(?!\/)|https?:\/\/)/i.test(String(window.defaultImgPath || '').trim())
+        ? String(window.defaultImgPath).trim()
+        : '';
+
+    const createSafeCarouselImage = (rawUrl, altText) => {
+        const trimmedUrl = String(rawUrl || '').trim();
+        const safeUrl = /^(?:\/(?!\/)|https?:\/\/)/i.test(trimmedUrl) ? trimmedUrl : fallbackImgUrl;
+        const img = document.createElement('img');
+        img.className = 'w-100 h-100 object-fit-contain';
+        img.alt = altText;
+        if (safeUrl) {
+            img.src = safeUrl;
+        }
+        img.addEventListener('error', () => {
+            if (fallbackImgUrl && img.getAttribute('src') !== fallbackImgUrl) {
+                img.src = fallbackImgUrl;
+            }
+        }, { once: true });
+        return img;
+    };
+
+    carouselInner.replaceChildren();
+    if (indContainer) indContainer.replaceChildren();
+
+    if (!Array.isArray(data.images) || data.images.length === 0) {
+        const div = document.createElement('div');
+        div.className = 'carousel-item active h-100';
+        div.appendChild(createSafeCarouselImage(fallbackImgUrl, '預設照片'));
+        carouselInner.appendChild(div);
     } else {
         data.images.forEach((imgUrl, i) => {
-            let div = document.createElement('div');
+            const div = document.createElement('div');
             div.className = 'carousel-item h-100' + (i === 0 ? ' active' : '');
-            div.innerHTML = `<img src="${imgUrl}" onerror="this.onerror=null; this.src='${window.defaultImgPath}';" class="w-100 h-100 object-fit-contain" alt="器材照片">`;
+            div.appendChild(createSafeCarouselImage(imgUrl, '器材照片'));
             carouselInner.appendChild(div);
-            
-            if(indContainer) {
-                indContainer.innerHTML += `
-                    <button type="button" data-bs-target="#eqPhotoCarousel" data-bs-slide-to="${i}" 
-                            class="${i === 0 ? 'active' : ''}" aria-label="Slide ${i + 1}"></button>
-                `;
+
+            if (indContainer) {
+                const indBtn = document.createElement('button');
+                indBtn.type = 'button';
+                indBtn.setAttribute('data-bs-target', '#eqPhotoCarousel');
+                indBtn.setAttribute('data-bs-slide-to', String(i));
+                if (i === 0) indBtn.className = 'active';
+                indBtn.setAttribute('aria-label', `Slide ${i + 1}`);
+                indContainer.appendChild(indBtn);
             }
         });
     }

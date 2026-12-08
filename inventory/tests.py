@@ -1,5 +1,7 @@
 from datetime import date
 from io import BytesIO
+import json
+import re
 import openpyxl
 from django.contrib.auth import get_user_model
 from django.contrib.messages import get_messages
@@ -386,3 +388,84 @@ class EventManageBatchAndCategoryTests(TestCase):
         self.assertContains(resp, '左右分割')
         self.assertContains(resp, '左右滑動')
         self.assertContains(resp, 'A4 橫向')
+
+    def test_equipment_list_uses_json_script_and_escapes_xss_payload(self):
+        xss_eq = Equipment.objects.create(
+            name='</script><script>alert("xss")</script>',
+            brand_model='Model"\'\\',
+            category='音響',
+            status='正常',
+            total_quantity=2,
+            available_qty=2,
+            unit='支"',
+            remark='備註<img src=x onerror=alert(1)>',
+        )
+        resp = self.client.get(reverse('equipment_list'))
+        self.assertEqual(resp.status_code, 200)
+        html = resp.content.decode('utf-8')
+        self.assertNotIn('<script>alert("xss")</script>', html)
+        self.assertIn('id="equipment-data"', html)
+
+        match = re.search(
+            r'<script id="equipment-data" type="application/json">(.*?)</script>',
+            html,
+            re.DOTALL,
+        )
+        self.assertIsNotNone(match)
+        parsed = json.loads(match.group(1))
+        self.assertEqual(parsed[str(xss_eq.id)]['name'], '</script><script>alert("xss")</script>')
+        self.assertEqual(parsed[str(xss_eq.id)]['unit'], '支"')
+
+    def test_update_row_ajax_returns_json_response(self):
+        self.client.post(self.url, {
+            'action': 'batch_add_equipment',
+            'equipment_ids': [str(self.eq_light.id)],
+            f'qty_{self.eq_light.id}': '3',
+        })
+        rec = EventEquipment.objects.get(event=self.event, equipment=self.eq_light)
+        resp = self.client.post(
+            self.url,
+            {
+                'action': 'update_row',
+                'record_id': str(rec.id),
+                'checkin_qty': '2',
+                'remark': 'AJAX點收',
+            },
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+        self.assertEqual(resp.status_code, 200)
+        payload = resp.json()
+        self.assertTrue(payload['ok'])
+        self.assertEqual(payload['record_id'], rec.id)
+        self.assertEqual(payload['checkin_qty'], 2)
+
+    def test_excel_exports_neutralize_formula_injection(self):
+        formula_eq = Equipment.objects.create(
+            name='=CMD|\' /C calc\'!A0',
+            brand_model='+1+1',
+            category='其他',
+            status='正常',
+            total_quantity=2,
+            available_qty=2,
+            unit='個',
+        )
+        EventEquipment.objects.create(
+            event=self.event,
+            equipment=formula_eq,
+            checkout_qty=1,
+            checkin_qty=1,
+            remark='@SUM(1,1)',
+        )
+
+        event_resp = self.client.get(reverse('export_event_excel', kwargs={'event_id': self.event.event_id}))
+        event_ws = openpyxl.load_workbook(BytesIO(event_resp.content)).active
+        self.assertEqual(event_ws['A9'].value, "'=CMD|' /C calc'!A0")
+        self.assertEqual(event_ws['B9'].value, "'+1+1")
+        self.assertEqual(event_ws['F9'].value, "'@SUM(1,1)")
+        self.assertNotEqual(event_ws['A9'].data_type, 'f')
+
+        admin_resp = export_equipment_to_excel(None, None, Equipment.objects.filter(id=formula_eq.id))
+        admin_ws = openpyxl.load_workbook(BytesIO(admin_resp.content)).active
+        self.assertEqual(admin_ws['A2'].value, "'=CMD|' /C calc'!A0")
+        self.assertEqual(admin_ws['B2'].value, "'+1+1")
+        self.assertNotEqual(admin_ws['A2'].data_type, 'f')

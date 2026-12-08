@@ -132,6 +132,16 @@ class EquipmentAdminForm(forms.ModelForm):
         category_list = self.cleaned_data.get('category')
         return ','.join(category_list) if category_list else ''
 
+def _safe_excel_text(value):
+    """防止匯出的文字欄位在 Excel 中被誤判為公式注入。"""
+    if value is None:
+        return ''
+    text = str(value)
+    if text and text[0] in ('=', '+', '-', '@', '\t', '\r'):
+        return f"'{text}"
+    return text
+
+
 def _excel_display_width(value):
     """依全形與半形字元估算 Excel 儲存格顯示寬度。"""
     if value is None:
@@ -199,15 +209,29 @@ def export_equipment_to_excel(modeladmin, request, queryset):
         if properties.exists():
             for p in properties:
                 row = [
-                    obj.name, obj.brand_model, obj.status,
-                    p.category_no, p.start_seq, p.end_seq,
-                    p.summary, p.brand, p.useful_life,
-                    p.unit, p.qty, p.account_date, p.purchase_date,
+                    _safe_excel_text(obj.name),
+                    _safe_excel_text(obj.brand_model),
+                    _safe_excel_text(obj.status),
+                    _safe_excel_text(p.category_no),
+                    _safe_excel_text(p.start_seq),
+                    _safe_excel_text(p.end_seq),
+                    _safe_excel_text(p.summary),
+                    _safe_excel_text(p.brand),
+                    _safe_excel_text(p.useful_life),
+                    _safe_excel_text(p.unit),
+                    _safe_excel_text(p.qty),
+                    _safe_excel_text(p.account_date),
+                    _safe_excel_text(p.purchase_date),
                 ]
                 ws.append(row)
         else:
             # 若無財產標籤資料，則後面留空
-            row = [obj.name, obj.brand_model, obj.status, "", "", "", "", "", "", "", "", "", ""]
+            row = [
+                _safe_excel_text(obj.name),
+                _safe_excel_text(obj.brand_model),
+                _safe_excel_text(obj.status),
+                "", "", "", "", "", "", "", "", "", "",
+            ]
             ws.append(row)
 
     for row in ws.iter_rows(min_row=2):
