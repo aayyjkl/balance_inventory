@@ -85,12 +85,19 @@
             </div>
             <div class="card-body bg-white">
                 <div class="mb-3 pb-2 border-bottom">
-                    <span class="text-muted small fw-bold me-2"><i class="bi bi-funnel-fill"></i> 分類過濾：</span>
-                    <button type="button" class="btn btn-sm btn-dark active ev-cat-btn" data-cat="all">全部</button>
-                    <button type="button" class="btn btn-sm btn-outline-warning ev-cat-btn" data-cat="燈光">燈光</button>
-                    <button type="button" class="btn btn-sm btn-outline-info ev-cat-btn" data-cat="音響">音響</button>
-                    <button type="button" class="btn btn-sm btn-outline-success ev-cat-btn" data-cat="常用">常用</button>
-                    <button type="button" class="btn btn-sm btn-outline-secondary ev-cat-btn" data-cat="其他">其他</button>
+                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-1 mb-2 mb-md-0 d-md-inline-flex me-md-2">
+                        <span class="text-muted small fw-bold"><i class="bi bi-funnel-fill"></i> 分類過濾：</span>
+                        <span class="mobile-scroll-hint" data-scroll-for="evCatFilterChips" aria-hidden="true">
+                            <i class="bi bi-arrow-left-right me-1"></i>可左右滑動篩選
+                        </span>
+                    </div>
+                    <div id="evCatFilterChips" class="d-inline-flex flex-wrap gap-1 align-items-center mobile-scroll-x">
+                        <button type="button" class="btn btn-sm btn-dark active ev-cat-btn" data-cat="all">全部</button>
+                        <button type="button" class="btn btn-sm btn-outline-warning ev-cat-btn" data-cat="燈光">燈光</button>
+                        <button type="button" class="btn btn-sm btn-outline-info ev-cat-btn" data-cat="音響">音響</button>
+                        <button type="button" class="btn btn-sm btn-outline-success ev-cat-btn" data-cat="常用">常用</button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary ev-cat-btn" data-cat="其他">其他</button>
+                    </div>
                 </div>
                 
                 <form method="POST" id="addEqForm">
@@ -239,6 +246,9 @@
             <input type="hidden" name="action" value="batch_delete_records">
         </form>
 
+        <div class="mobile-scroll-hint mb-1 px-2" aria-hidden="true">
+            <i class="bi bi-arrow-left-right me-1"></i>表格可左右滑動進行點收與編輯
+        </div>
         <div class="table-responsive bg-white shadow-sm rounded border">
             <table class="table table-hover align-middle mb-0">
                 <thead class="table-dark text-nowrap">

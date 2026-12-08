@@ -9,7 +9,10 @@
         <div class="equipment-topbar-actions d-flex flex-column flex-lg-row align-items-stretch align-items-lg-center gap-2 gap-lg-2 ms-lg-auto">
             <div class="equipment-topbar-category d-flex align-items-center gap-2 flex-wrap flex-lg-nowrap order-2 order-lg-2">
                 <span class="text-muted small fw-bold text-nowrap f-filter-label equipment-filter-label"><i class="bi bi-tags-fill me-1"></i>分類：</span>
-                <div class="equipment-topbar-chipgroup d-flex flex-wrap gap-2">
+                <span class="mobile-scroll-hint" data-scroll-for="eqCatChips" aria-hidden="true">
+                    <i class="bi bi-arrow-left-right me-1"></i>可左右滑動選擇分類
+                </span>
+                <div id="eqCatChips" class="equipment-topbar-chipgroup mobile-scroll-x d-flex flex-wrap gap-2">
                     <button type="button" class="btn btn-sm btn-dark active f-cat-toggle text-nowrap" data-val="all">全部</button>
                     <button type="button" class="btn btn-sm btn-outline-warning text-dark f-cat-toggle text-nowrap" data-val="燈光">燈光</button>
                     <button type="button" class="btn btn-sm btn-outline-info text-dark f-cat-toggle text-nowrap" data-val="音響">音響</button>
@@ -20,7 +23,10 @@
 
             <div class="equipment-topbar-status d-flex align-items-center gap-2 flex-wrap flex-lg-nowrap order-3 order-lg-3">
                 <span class="text-muted small fw-bold text-nowrap f-filter-label equipment-filter-label"><i class="bi bi-info-circle-fill me-1"></i>狀態：</span>
-                <div class="equipment-topbar-chipgroup d-flex flex-wrap gap-2">
+                <span class="mobile-scroll-hint" data-scroll-for="eqStatusChips" aria-hidden="true">
+                    <i class="bi bi-arrow-left-right me-1"></i>可左右滑動選擇狀態
+                </span>
+                <div id="eqStatusChips" class="equipment-topbar-chipgroup mobile-scroll-x d-flex flex-wrap gap-2">
                     <button type="button" class="btn btn-sm btn-dark active f-status-toggle text-nowrap" data-val="all">全部</button>
                     <button type="button" class="btn btn-sm btn-outline-primary f-status-toggle text-nowrap" data-val="正常">在庫正常</button>
                     <button type="button" class="btn btn-sm btn-outline-danger f-status-toggle text-nowrap" data-val="維修">維修中</button>
@@ -121,6 +127,9 @@
     </div>
 
     <div class="card border border-secondary border-opacity-20 shadow-sm rounded-3 overflow-hidden d-none mb-5" id="listView">
+        <div class="mobile-scroll-hint bg-white px-3 pt-2 pb-1" aria-hidden="true">
+            <i class="bi bi-arrow-left-right me-1"></i>表格可左右滑動查看完整內容
+        </div>
         <div class="table-responsive bg-white">
             <table class="table table-hover align-middle mb-0" id="listTable">
                 <thead class="table-dark text-nowrap">

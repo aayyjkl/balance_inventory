@@ -359,3 +359,22 @@ class EventManageBatchAndCategoryTests(TestCase):
         self.assertAlmostEqual(ws.page_margins.bottom, 0.75)
         self.assertAlmostEqual(ws.page_margins.header, 0.3)
         self.assertAlmostEqual(ws.page_margins.footer, 0.3)
+
+    def test_mobile_scroll_hints_rendered_across_pages(self):
+        for route_name, kwargs in [
+            ('dashboard', None),
+            ('equipment_list', None),
+            ('event_list', None),
+            ('event_manage', {'event_id': self.event.event_id}),
+        ]:
+            url = reverse(route_name, kwargs=kwargs)
+            resp = self.client.get(url)
+            self.assertEqual(resp.status_code, 200)
+            self.assertContains(resp, 'mobile-scroll-hint')
+
+        eq_resp = self.client.get(reverse('equipment_list'))
+        self.assertContains(eq_resp, 'data-scroll-for="eqCatChips"')
+        self.assertContains(eq_resp, 'data-scroll-for="eqStatusChips"')
+
+        ev_resp = self.client.get(self.url)
+        self.assertContains(ev_resp, 'data-scroll-for="evCatFilterChips"')

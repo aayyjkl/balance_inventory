@@ -329,14 +329,46 @@ body {
         padding-left: 0.5rem;
     }
 }
-/* --- 手機版動態滑動篩選列 (不顯示捲動條) --- */
-.mobile-scroll-x {
-    display: flex !important;
-    flex-wrap: nowrap !important;
-    overflow-x: auto !important;
-    -webkit-overflow-scrolling: touch;
-    padding-bottom: 4px;
-    width: 100%;
+/* --- 動態橫向滑動篩選列與提示 (依實際內容溢出決定顯示，不限寬度斷點) --- */
+.mobile-scroll-hint {
+    display: none;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: #5c636a;
+    line-height: 1.3;
+    user-select: none;
+    pointer-events: none;
+    transition: opacity 0.25s ease, visibility 0.25s ease;
+}
+
+.mobile-scroll-hint i {
+    color: #0d6efd;
+}
+
+.mobile-scroll-hint.is-overflowing {
+    display: flex;
+    align-items: center;
+}
+
+.mobile-scroll-hint.is-overflowing.is-scrolled {
+    opacity: 0;
+    visibility: hidden;
+}
+
+@media (max-width: 991.98px) {
+    .mobile-scroll-x {
+        display: flex !important;
+        flex-wrap: nowrap !important;
+        overflow-x: auto !important;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+        padding-bottom: 4px;
+        width: 100%;
+    }
+
+    .mobile-scroll-x::-webkit-scrollbar {
+        display: none;
+    }
 }
 
 .equipment-topbar-main {
@@ -471,18 +503,6 @@ body {
         flex: 1 1 50%;
     }
 
-    .equipment-topbar-chipgroup {
-        display: grid !important;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 0.5rem !important;
-        width: 100%;
-    }
-
-    .equipment-topbar-chipgroup .btn {
-        width: 100%;
-        min-width: 0;
-    }
-
     .equipment-filter-row {
         flex-direction: column !important;
         align-items: stretch !important;
@@ -524,12 +544,17 @@ body {
     }
 
     /* --- 核心：橫向滑動區的按鈕放大 --- */
+}
+
+@media (max-width: 991.98px) {
     .mobile-scroll-x {
         gap: 10px !important; /* 按鈕拉開距離，防止胖手指誤觸 */
         padding-bottom: 8px !important;
     }
 
     .mobile-scroll-x .btn, .mobile-scroll-x .btn-sm {
+        flex: 0 0 auto;
+        white-space: nowrap;
         padding: 8px 18px !important; /* 加寬左右內邊距 */
         font-size: 0.95rem !important; /* 放大按鈕字體 */
         min-height: 40px !important; /* 強制最小觸控高度 40px (Apple/Google 設計規範) */
@@ -539,6 +564,9 @@ body {
         justify-content: center;
         font-weight: 600;
     }
+}
+
+@media (max-width: 767.98px) {
 
     /* 3. 器材卡片網格 (雙欄) 高清化 */
     #gridView {
@@ -1104,4 +1132,16 @@ h1, h2, h3, h4, h5, h6 {
 
 [data-bs-theme="dark"] .eq-picker-preview .preview-img-container {
     background-color: #1e1e24 !important;
+}
+
+[data-bs-theme="dark"] .f-filter-label {
+    color: #adb5bd !important;
+}
+
+[data-bs-theme="dark"] .mobile-scroll-hint {
+    color: #adb5bd !important;
+}
+
+[data-bs-theme="dark"] .mobile-scroll-hint i {
+    color: #6ea8fe !important;
 }
