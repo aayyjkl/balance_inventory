@@ -6,7 +6,7 @@ from django.contrib.messages import get_messages
 from django.test import TestCase
 from django.urls import reverse
 from .admin import export_equipment_to_excel
-from .models import Equipment, Event, EventEquipment
+from .models import Equipment, EquipmentProperty, Event, EventEquipment
 
 
 class EventManageBatchAndCategoryTests(TestCase):
@@ -144,69 +144,6 @@ class EventManageBatchAndCategoryTests(TestCase):
         self.assertEqual(self.eq_audio.available_qty, 6)
         self.assertFalse(EventEquipment.objects.filter(event=self.event).exists())
 
-    def test_event_manage_preview_position_and_return_reminder(self):
-        response = self.client.get(self.url)
-        self.assertEqual(response.status_code, 200)
-        html = response.content.decode('utf-8')
-        self.assertIn('⚠️ 提醒：活動使用中之器材須完成返場點收後，才可於其他活動再次新增', html)
-        self.assertIn('id="eqPickerWorkspace"', html)
-        self.assertIn('id="btnClosePreview"', html)
-
-        workspace_idx = html.index('id="eqPickerWorkspace"')
-        preview_idx = html.index('id="equipmentPreview"')
-        batch_btn_idx = html.index('id="btnBatchAdd"')
-        self.assertLess(workspace_idx, preview_idx)
-        self.assertLess(preview_idx, batch_btn_idx)
-
-    def test_export_event_excel_blank_zero_checkin_with_border(self):
-        EventEquipment.objects.create(
-            event=self.event, equipment=self.eq_light, checkout_qty=3, checkin_qty=0
-        )
-        EventEquipment.objects.create(
-            event=self.event, equipment=self.eq_audio, checkout_qty=4, checkin_qty=2
-        )
-
-        export_url = reverse('export_event_excel', kwargs={'event_id': self.event.event_id})
-        response = self.client.get(export_url)
-        self.assertEqual(response.status_code, 200)
-
-        wb = openpyxl.load_workbook(BytesIO(response.content))
-        ws = wb.active
-
-        # 第 8 列為標題列，第 9、10 列為資料列，D 欄(第4欄)為點收返場
-        self.assertIsNone(ws['D9'].value)
-        self.assertEqual(ws['D9'].border.bottom.style, 'thin')
-        self.assertEqual(ws['D9'].border.left.style, 'thin')
-        self.assertEqual(ws['D9'].border.right.style, 'thin')
-        self.assertEqual(ws['D9'].border.top.style, 'thin')
-
-        self.assertEqual(ws['D10'].value, 2)
-        self.assertEqual(ws['D10'].border.bottom.style, 'thin')
-
-        self.assertEqual(str(ws.page_setup.paperSize), str(ws.PAPERSIZE_A4))
-        self.assertEqual(ws.page_setup.orientation, ws.ORIENTATION_PORTRAIT)
-        self.assertTrue(ws.sheet_properties.pageSetUpPr.fitToPage)
-        self.assertEqual(ws.page_setup.fitToWidth, 1)
-        self.assertEqual(ws.page_setup.fitToHeight, 0)
-        self.assertEqual(ws['A1'].font.name, 'Noto Sans TC')
-        self.assertEqual(ws['A8'].font.name, 'Noto Sans TC')
-        self.assertEqual(ws['A9'].font.name, 'Noto Sans TC')
-
-    def test_admin_export_equipment_excel_uses_a4_landscape_fit_to_width(self):
-        response = export_equipment_to_excel(None, None, Equipment.objects.filter(id=self.eq_light.id))
-        self.assertEqual(response.status_code, 200)
-
-        wb = openpyxl.load_workbook(BytesIO(response.content))
-        ws = wb.active
-
-        self.assertEqual(str(ws.page_setup.paperSize), str(ws.PAPERSIZE_A4))
-        self.assertEqual(ws.page_setup.orientation, ws.ORIENTATION_LANDSCAPE)
-        self.assertTrue(ws.sheet_properties.pageSetUpPr.fitToPage)
-        self.assertEqual(ws.page_setup.fitToWidth, 1)
-        self.assertEqual(ws.page_setup.fitToHeight, 0)
-        self.assertEqual(ws['A1'].font.name, 'Noto Sans TC')
-        self.assertEqual(ws['A2'].font.name, 'Noto Sans TC')
-
         msgs = [str(m) for m in get_messages(response.wsgi_request)]
         self.assertTrue(any('庫存不足' in m for m in msgs))
 
@@ -309,8 +246,18 @@ class EventManageBatchAndCategoryTests(TestCase):
         self.assertLess(preview_idx, batch_btn_idx)
 
     def test_export_event_excel_blank_zero_checkin_with_border(self):
+        long_event_eq = Equipment.objects.create(
+            name='超長測試器材名稱一二三四五六七八九十',
+            brand_model='SHURE ULXD4Q Quad-Channel Receiver',
+            category='音響',
+            status='正常',
+            total_quantity=4,
+            available_qty=4,
+            unit='台',
+        )
         EventEquipment.objects.create(
-            event=self.event, equipment=self.eq_light, checkout_qty=3, checkin_qty=0
+            event=self.event, equipment=long_event_eq, checkout_qty=3, checkin_qty=0,
+            remark='活動結束後請優先收回天線與電源線配件包'
         )
         EventEquipment.objects.create(
             event=self.event, equipment=self.eq_audio, checkout_qty=4, checkin_qty=2
@@ -334,16 +281,53 @@ class EventManageBatchAndCategoryTests(TestCase):
         self.assertEqual(ws['D10'].border.bottom.style, 'thin')
 
         self.assertEqual(str(ws.page_setup.paperSize), str(ws.PAPERSIZE_A4))
-        self.assertEqual(ws.page_setup.orientation, ws.ORIENTATION_PORTRAIT)
+        self.assertEqual(ws.page_setup.orientation, ws.ORIENTATION_LANDSCAPE)
         self.assertTrue(ws.sheet_properties.pageSetUpPr.fitToPage)
         self.assertEqual(ws.page_setup.fitToWidth, 1)
         self.assertEqual(ws.page_setup.fitToHeight, 0)
         self.assertEqual(ws['A1'].font.name, 'Noto Sans TC')
         self.assertEqual(ws['A8'].font.name, 'Noto Sans TC')
         self.assertEqual(ws['A9'].font.name, 'Noto Sans TC')
+        self.assertEqual(ws.print_title_rows, '$8:$8')
+        self.assertEqual(ws.oddFooter.center.text, '第 &P 頁 / 共 &N 頁')
+
+        # 驗證自動欄寬與 Excel 預設窄邊界
+        self.assertGreater(ws.column_dimensions['A'].width, 30)
+        self.assertGreater(ws.column_dimensions['B'].width, 35)
+        self.assertGreater(ws.column_dimensions['F'].width, 35)
+        self.assertAlmostEqual(ws.page_margins.left, 0.25)
+        self.assertAlmostEqual(ws.page_margins.right, 0.25)
+        self.assertAlmostEqual(ws.page_margins.top, 0.75)
+        self.assertAlmostEqual(ws.page_margins.bottom, 0.75)
+        self.assertAlmostEqual(ws.page_margins.header, 0.3)
+        self.assertAlmostEqual(ws.page_margins.footer, 0.3)
 
     def test_admin_export_equipment_excel_uses_a4_landscape_fit_to_width(self):
-        response = export_equipment_to_excel(None, None, Equipment.objects.filter(id=self.eq_light.id))
+        long_eq = Equipment.objects.create(
+            name='數位混音機主控台測試長名稱',
+            brand_model='ALLEN&HEATH SQ-5 Digital Mixer',
+            category='音響',
+            status='正常',
+            total_quantity=1,
+            available_qty=1,
+            unit='台',
+        )
+        EquipmentProperty.objects.create(
+            equipment=long_eq,
+            has_property_tag=True,
+            category_no='3100801-01',
+            start_seq='0001',
+            end_seq='0001',
+            summary='社團專用數位音控台及附屬電源線材',
+            brand='ALLEN&HEATH',
+            useful_life='5年',
+            unit='台',
+            qty='1',
+            account_date='113.09.01',
+            purchase_date='113.08.25',
+        )
+
+        response = export_equipment_to_excel(None, None, Equipment.objects.filter(id=long_eq.id))
         self.assertEqual(response.status_code, 200)
 
         wb = openpyxl.load_workbook(BytesIO(response.content))
@@ -356,3 +340,22 @@ class EventManageBatchAndCategoryTests(TestCase):
         self.assertEqual(ws.page_setup.fitToHeight, 0)
         self.assertEqual(ws['A1'].font.name, 'Noto Sans TC')
         self.assertEqual(ws['A2'].font.name, 'Noto Sans TC')
+        self.assertEqual(ws.print_title_rows, '$1:$1')
+        self.assertEqual(ws.oddFooter.center.text, '第 &P 頁 / 共 &N 頁')
+
+        for col_idx in range(1, 14):
+            col_letter = openpyxl.utils.get_column_letter(col_idx)
+            col_width = ws.column_dimensions[col_letter].width
+            self.assertIsNotNone(col_width)
+            self.assertGreaterEqual(col_width, 10)
+
+        # 長名稱、廠牌型號與摘要欄寬應依內容自動撐開
+        self.assertGreater(ws.column_dimensions['A'].width, 20)
+        self.assertGreater(ws.column_dimensions['B'].width, 25)
+        self.assertGreater(ws.column_dimensions['G'].width, 25)
+        self.assertAlmostEqual(ws.page_margins.left, 0.25)
+        self.assertAlmostEqual(ws.page_margins.right, 0.25)
+        self.assertAlmostEqual(ws.page_margins.top, 0.75)
+        self.assertAlmostEqual(ws.page_margins.bottom, 0.75)
+        self.assertAlmostEqual(ws.page_margins.header, 0.3)
+        self.assertAlmostEqual(ws.page_margins.footer, 0.3)

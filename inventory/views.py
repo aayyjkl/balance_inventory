@@ -9,8 +9,26 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
 from .models import Equipment, Event, EventEquipment
+import unicodedata
 import openpyxl
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
+from openpyxl.utils import get_column_letter
+
+
+def _excel_display_width(value):
+    """依全形與半形字元估算 Excel 儲存格顯示寬度。"""
+    if value is None:
+        return 0
+    lines = str(value).splitlines() or ['']
+    max_line_width = 0.0
+    for line in lines:
+        line_width = sum(
+            2.2 if unicodedata.east_asian_width(ch) in ('F', 'W') else 1.1
+            for ch in line
+        )
+        if line_width > max_line_width:
+            max_line_width = line_width
+    return max_line_width
 
 
 def _event_wizard_data(post_data):
@@ -361,10 +379,20 @@ def export_event_excel(request, event_id):
     ws = wb.active
     ws.title = "活動器材清冊"
     ws.page_setup.paperSize = ws.PAPERSIZE_A4
-    ws.page_setup.orientation = ws.ORIENTATION_PORTRAIT
+    ws.page_setup.orientation = ws.ORIENTATION_LANDSCAPE
     ws.sheet_properties.pageSetUpPr.fitToPage = True
     ws.page_setup.fitToWidth = 1
     ws.page_setup.fitToHeight = 0
+    ws.print_title_rows = '8:8'
+    ws.oddFooter.center.text = "第 &P 頁 / 共 &N 頁"
+    ws.oddFooter.center.size = 10
+    ws.oddFooter.center.font = "Noto Sans TC"
+    ws.page_margins.left = 0.25
+    ws.page_margins.right = 0.25
+    ws.page_margins.top = 0.75
+    ws.page_margins.bottom = 0.75
+    ws.page_margins.header = 0.3
+    ws.page_margins.footer = 0.3
     
     # 1. 寫入活動基本資訊
     base_font = Font(name="Noto Sans TC")
@@ -398,15 +426,7 @@ def export_event_excel(request, event_id):
         cell.alignment = Alignment(horizontal="center", vertical="center")
         cell.border = table_border
         
-    # 4. 設定合適的欄寬
-    ws.column_dimensions['A'].width = 25  # 器材名稱
-    ws.column_dimensions['B'].width = 30  # 廠牌型號
-    ws.column_dimensions['C'].width = 12  # 攜出數量
-    ws.column_dimensions['D'].width = 12  # 點收返場
-    ws.column_dimensions['E'].width = 12  # 狀態
-    ws.column_dimensions['F'].width = 35  # 備註
-    
-    # 5. 寫入器材資料
+    # 4. 寫入器材資料
     for r in records:
         status = '齊全' if r.checkout_qty <= r.checkin_qty else f'缺少 {r.checkout_qty - r.checkin_qty}'
         checkin_val = None if r.checkin_qty == 0 else r.checkin_qty
@@ -428,7 +448,24 @@ def export_event_excel(request, event_id):
             if col_idx in (3, 4, 5):
                 cell.alignment = Alignment(horizontal="center", vertical="center")
             else:
-                cell.alignment = Alignment(vertical="center")
+                cell.alignment = Alignment(vertical="center", wrap_text=True)
+
+    # 5. 依內容自動調整欄寬（保留合理最小值與手寫備註空間）
+    col_bounds = {
+        1: (12, 50),
+        2: (14, 50),
+        3: (12, 20),
+        4: (12, 20),
+        5: (12, 24),
+        6: (20, 50),
+    }
+    for col_idx, (min_w, max_w) in col_bounds.items():
+        content_w = max(
+            _excel_display_width(ws.cell(row=row_idx, column=col_idx).value)
+            for row_idx in range(1, ws.max_row + 1)
+        )
+        col_letter = get_column_letter(col_idx)
+        ws.column_dimensions[col_letter].width = round(min(max(content_w + 4, min_w), max_w), 1)
 
     wb.save(response)
     return response
