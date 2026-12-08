@@ -1,0 +1,324 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}器材清單總表{% endblock %}
+{% block content %}
+<div class="fade-in-section">
+    <div class="equipment-topbar d-flex flex-column flex-lg-row justify-content-between align-items-lg-center mb-3 gap-2 gap-lg-3">
+        <h2 class="fw-bold m-0 text-dark flex-shrink-0">📋 器材清單總表</h2>
+
+        <div class="equipment-topbar-actions d-flex flex-column flex-lg-row align-items-stretch align-items-lg-center gap-2 gap-lg-2 ms-lg-auto">
+            <div class="equipment-topbar-category d-flex align-items-center gap-2 flex-wrap flex-lg-nowrap order-2 order-lg-2">
+                <span class="text-muted small fw-bold text-nowrap f-filter-label equipment-filter-label"><i class="bi bi-tags-fill me-1"></i>分類：</span>
+                <div class="equipment-topbar-chipgroup d-flex flex-wrap gap-2">
+                    <button type="button" class="btn btn-sm btn-dark active f-cat-toggle text-nowrap" data-val="all">全部</button>
+                    <button type="button" class="btn btn-sm btn-outline-warning text-dark f-cat-toggle text-nowrap" data-val="燈光">燈光</button>
+                    <button type="button" class="btn btn-sm btn-outline-info text-dark f-cat-toggle text-nowrap" data-val="音響">音響</button>
+                    <button type="button" class="btn btn-sm btn-outline-success text-dark f-cat-toggle text-nowrap" data-val="常用">常用</button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary f-cat-toggle text-nowrap" data-val="其他">其他</button>
+                </div>
+            </div>
+
+            <div class="equipment-topbar-status d-flex align-items-center gap-2 flex-wrap flex-lg-nowrap order-3 order-lg-3">
+                <span class="text-muted small fw-bold text-nowrap f-filter-label equipment-filter-label"><i class="bi bi-info-circle-fill me-1"></i>狀態：</span>
+                <div class="equipment-topbar-chipgroup d-flex flex-wrap gap-2">
+                    <button type="button" class="btn btn-sm btn-dark active f-status-toggle text-nowrap" data-val="all">全部</button>
+                    <button type="button" class="btn btn-sm btn-outline-primary f-status-toggle text-nowrap" data-val="正常">在庫正常</button>
+                    <button type="button" class="btn btn-sm btn-outline-danger f-status-toggle text-nowrap" data-val="維修">維修中</button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary f-status-toggle text-nowrap" data-val="退休">已退休</button>
+                </div>
+            </div>
+
+            <div class="equipment-topbar-sort d-flex align-items-center gap-2 order-2 order-lg-4">
+                <select class="form-select shadow-sm fw-bold border-secondary-subtle text-secondary select-auto-pointer" id="sortSelect">
+                    <option value="name_asc">排序：名稱 (A→Z)</option>
+                    <option value="name_desc">排序：名稱 (Z→A)</option>
+                    <option value="cat_asc">排序：分類 (少→多)</option>
+                    <option value="cat_desc">排序：分類 (多→少)</option>
+                    <option value="status_asc">排序：狀態 (在庫優先)</option>
+                    <option value="status_desc">排序：狀態 (維修優先)</option>
+                    <option value="avail_desc">排序：可用數 (多→少)</option>
+                    <option value="avail_asc">排序：可用數 (少→多)</option>
+                    <option value="total_desc">排序：總數量 (多→少)</option>
+                    <option value="total_asc">排序：總數量 (少→多)</option>
+                    <option value="id_desc">排序：最新新增器材 (新→舊)</option>
+                    <option value="id_asc">排序：最早新增器材 (舊→新)</option>
+                    <option value="date_desc" selected>排序：購置/入帳日期 (新→舊)</option>
+                    <option value="date_asc">排序：購置/入帳日期 (舊→新)</option>
+                </select>
+            </div>
+
+            <div class="equipment-topbar-view d-flex align-items-center gap-2 order-1 order-lg-1">
+                <div class="btn-group shadow-sm" role="group" aria-label="View toggle">
+                    <button type="button" class="btn btn-primary active" id="btnGrid" data-action="toggle-view" data-view="grid" title="磚格檢視">
+                        <i class="bi bi-grid-3x3-gap-fill"></i>
+                    </button>
+                    <button type="button" class="btn btn-outline-primary" id="btnList" data-action="toggle-view" data-view="list" title="清單檢視">
+                        <i class="bi bi-list-ul"></i>
+                    </button>
+                </div>
+            </div>
+
+            <a href="/admin/inventory/equipment/" target="_blank" class="btn btn-primary px-3 shadow-sm order-5 order-lg-5 flex-shrink-0">
+                <i class="bi bi-gear-fill me-1"></i> 管理器材
+            </a>
+        </div>
+    </div>
+
+    <div id="emptyAlert" class="alert alert-warning text-center py-4 shadow-sm d-none">
+        <i class="bi bi-exclamation-triangle me-2"></i> 沒有符合當前篩選條件的器材。
+    </div>
+
+    <div class="row row-cols-2 row-cols-sm-2 row-cols-md-3 row-cols-lg-4 row-cols-xl-5 g-2 g-sm-3 mb-5" id="gridView">
+        {% for eq in equipments %}
+        <div class="col eq-item" data-id="{{ eq.id }}" data-cat="{{ eq.category }}" data-status="{{ eq.status }}">
+            <div class="equipment-card clickable-card h-100 shadow-sm" data-action="open-equipment" data-eq-id="{{ eq.id }}">
+                <div class="position-relative text-center d-flex align-items-center justify-content-center aspect-4-3 bg-soft-surface border-bottom-soft">
+                    <!-- 分別在 gridView 和 listView 中，將圖片區塊替換為以下邏輯 -->
+                     {% with cover=eq.images.first %}
+                     {% if cover %}
+                     <img src="{{ cover.image.url }}" onerror="this.onerror=null; this.src='{% static 'img/default.jpg' %}';" class="w-100 h-100 object-fit-contain">
+                     {% else %}
+                     <img src="{% static 'img/default.jpg' %}" class="w-100 h-100 object-fit-contain">
+                     {% endif %}
+                     {% endwith %}
+                    
+                    <div class="position-absolute top-0 start-0 m-2">
+                        {% if eq.status == '正常' %}
+                            <span class="badge bg-success text-white">在社辦</span>
+                        {% elif eq.status == '維修' %}
+                            <span class="badge bg-danger text-white">維修中</span>
+                        {% elif eq.status == '退休' %}
+                            <span class="badge bg-secondary text-white text-wrap badge-retired">已退休</span>
+                        {% endif %}
+                    </div>
+                </div>
+                <div class="p-3 bg-white d-flex flex-column justify-content-between minh-110">
+                    <div>
+                        <div class="d-flex flex-wrap gap-1 mb-1">
+                            {% for cat in eq.category_list %}
+                            {% if cat == '燈光' %}
+                            <span class="badge rounded-pill bg-warning text-dark px-2 py-0.5 badge-xs">{{ cat }}</span>
+                            {% elif cat == '音響' %}
+                            <span class="badge rounded-pill bg-info text-dark px-2 py-0.5 badge-xs">{{ cat }}</span>
+                            {% elif cat == '常用' %}
+                            <span class="badge rounded-pill bg-success text-white px-2 py-0.5 badge-xs">{{ cat }}</span>
+                            {% else %}
+                            <span class="badge rounded-pill bg-secondary text-white px-2 py-0.5 badge-xs">{{ cat }}</span>
+                            {% endif %}
+                            {% endfor %}
+                    </div>
+                        <h6 class="fw-bold text-dark text-truncate mb-0" title="{{ eq.name }}">{{ eq.name }}</h6>
+                        <p class="small text-muted text-truncate mb-1" title="{{ eq.brand_model }}">{{ eq.brand_model }}</p>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-end mt-2">
+                        <span class="text-muted small">可用：<b class="text-primary fs-5">{{ eq.available_qty }}</b> {{ eq.unit }}</span>
+                        <span class="text-muted opacity-50 small">總共 {{ eq.total_quantity }}</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+    <div class="card border border-secondary border-opacity-20 shadow-sm rounded-3 overflow-hidden d-none mb-5" id="listView">
+        <div class="table-responsive bg-white">
+            <table class="table table-hover align-middle mb-0" id="listTable">
+                <thead class="table-dark text-nowrap">
+                    <tr>
+                        <th class="text-center ps-3 w-70px">縮圖</th>
+                        <!-- 💡 加上 cursor-pointer 與 onClick 排序事件 -->
+                        <th class="cursor-pointer sort-th minw-100" data-sort="name">器材名稱 ↕</th>
+                        <th class="cursor-pointer sort-th minw-100" data-sort="cat">分類 ↕</th>
+                        <th class="cursor-pointer sort-th minw-100" data-sort="status">狀態 ↕</th>
+                        <th class="cursor-pointer sort-th text-end minw-100" data-sort="avail">在庫可用 ↕</th>
+                        <th class="cursor-pointer sort-th text-end minw-100" data-sort="total">總數量 ↕</th>
+                        <th class="text-center w-100px">詳細</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for eq in equipments %}
+                    <tr class="eq-item" data-id="{{ eq.id }}" data-cat="{{ eq.category }}" data-status="{{ eq.status }}">
+                        <td class="text-center py-2 ps-3">
+                            <div class="rounded overflow-hidden bg-light border text-center d-flex align-items-center justify-content-center mx-auto thumb-box">
+                                <!-- 分別在 gridView 和 listView 中，將圖片區塊替換為以下邏輯 -->
+                                {% with cover=eq.images.first %}
+                                {% if cover %}
+                                <img src="{{ cover.image.url }}" onerror="this.onerror=null; this.src='{% static 'img/default.jpg' %}';" class="w-100 h-100 object-fit-contain">
+                                {% else %}
+                                <img src="{% static 'img/default.jpg' %}" class="w-100 h-100 object-fit-contain">
+                                {% endif %}
+                                {% endwith %}
+                            </div>
+                        </td>
+                        <td>
+                            <span class="fw-bold text-dark d-block">{{ eq.name }}</span>
+                            <span class="small text-muted">{{ eq.brand_model }}</span>
+                        </td>
+                        <td>
+                            <div class="d-flex flex-wrap gap-1">
+                                {% for cat in eq.category_list %}
+                                {% if cat == '燈光' %}
+                                <span class="badge bg-warning text-dark">{{ cat }}</span>
+                                {% elif cat == '音響' %}
+                                <span class="badge bg-info text-dark">{{ cat }}</span>
+                                {% elif cat == '常用' %}
+                                <span class="badge bg-success text-white">{{ cat }}</span>
+                                {% else %}
+                                <span class="badge bg-secondary text-white">{{ cat }}</span>
+                                {% endif %}
+                                {% endfor %}
+                            </div>
+                        </td>
+                        <td>
+                            {% if eq.status == '正常' %}
+                                <span class="badge bg-success">在社辦</span>
+                            {% elif eq.status == '維修' %}
+                                <span class="badge bg-danger">維修中</span>
+                            {% elif eq.status == '退休' %}
+                                <span class="badge bg-secondary badge-retired">已退休</span>
+                            {% endif %}
+                        </td>
+                        <td class="text-end fw-bold text-primary">{{ eq.available_qty }} {{ eq.unit }}</td>
+                        <td class="text-end text-muted">{{ eq.total_quantity }} {{ eq.unit }}</td>
+                        <td class="text-center">
+                            <button type="button" class="btn btn-sm btn-outline-primary px-3" data-action="open-equipment" data-eq-id="{{ eq.id }}">查看</button>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="detailModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered position-relative">
+        
+        <button type="button" class="modal-nav-btn modal-nav-btn-left" id="btnPrevEquipment" data-action="nav-equipment" data-direction="-1">
+            <i class="bi bi-chevron-left fs-3"></i>
+        </button>
+        <button type="button" class="modal-nav-btn modal-nav-btn-right" id="btnNextEquipment" data-action="nav-equipment" data-direction="1">
+            <i class="bi bi-chevron-right fs-3"></i>
+        </button>
+        
+        <div class="modal-content overflow-hidden border-0 shadow card-rounded-12">
+            <div class="modal-body p-0 position-relative">
+                <button type="button" class="btn-close position-absolute top-0 end-0 m-3 z-top-modal" data-bs-dismiss="modal" aria-label="Close"></button>
+
+                <div class="row g-0 position-relative">
+                    <!-- 💡 左側照片區塊：強制 4:3 比例，高度由寬度決定 -->
+                    <div class="col-md-7 p-0 bg-light aspect-4-3">
+                        <div id="eqPhotoCarousel" class="carousel slide w-100 h-100" data-bs-ride="false">
+                            <!-- 下方點點點指示器 -->
+                            <div class="carousel-indicators" id="carouselIndicators"></div>
+                            
+                            <div class="carousel-inner h-100" id="carouselImageContainer">
+                            </div>
+                            
+                            <button class="carousel-control-prev" type="button" data-bs-target="#eqPhotoCarousel" data-bs-slide="prev">
+                                <span class="carousel-control-prev-icon" aria-hidden="true"></span>
+                                <span class="visually-hidden">Previous</span>
+                            </button>
+                            <button class="carousel-control-next" type="button" data-bs-target="#eqPhotoCarousel" data-bs-slide="next">
+                                <span class="carousel-control-next-icon" aria-hidden="true"></span>
+                                <span class="visually-hidden">Next</span>
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <!-- 💡 右側文字區塊：加入 detail-right-panel 類別 -->
+                    <div class="col-md-5 bg-white d-flex flex-column detail-right-panel border-left-soft">
+                        <div class="p-3 border-bottom d-flex align-items-center gap-2 pe-5">
+                            <i class="bi bi-box-seam-fill text-primary fs-4"></i>
+                            <div class="overflow-hidden">
+                                <h5 class="fw-bold m-0 text-dark text-truncate" id="md_title">器材名</h5>
+                                <div class="text-muted small mb-1" id="md_brand_model">廠牌型號</div>
+                                <span class="badge bg-secondary small" id="md_status">狀態</span>
+                            </div>
+                        </div>
+
+                        <!-- 💡 加入 flex-grow-1，讓文字超出時能自動產生內部捲動條 -->
+                        <div class="p-3 overflow-y-auto flex-grow-1 detail-scroll">
+                            <div class="mb-2">
+                                <span class="text-muted small d-block mb-1"><i class="bi bi-tags"></i> 分類標籤</span>
+                                <div id="md_categories" class="d-flex flex-wrap gap-1"></div>
+                            </div>
+                            
+                            <div class="row g-2 mb-2">
+                                <div class="col-6">
+                                    <div class="p-2 border rounded bg-light text-center">
+                                        <span class="text-muted d-block fs-075">在庫可用數量</span>
+                                        <span class="fs-4 fw-bold text-primary" id="md_avail">0</span> <span id="md_unit_1" class="text-muted small"></span>
+                                    </div>
+                                </div>
+                                <div class="col-6">
+                                    <div class="p-2 border rounded bg-light text-center">
+                                        <span class="text-muted d-block fs-075">總登記庫存</span>
+                                        <span class="fs-4 fw-bold text-dark" id="md_total">0</span> <span id="md_unit_2" class="text-muted small"></span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="mb-1">
+                                <span class="text-muted small d-block mb-1"><i class="bi bi-chat-left-dots"></i> 器材備註說明</span>
+                                <div class="p-3 rounded border bg-light text-secondary detail-note" id="md_remark">無備註資訊</div>
+                            </div>
+                            <!-- 💡 新增：財產標籤區塊 -->
+                             <div class="mb-1 mt-3">
+                                <span class="text-muted small d-block mb-1"><i class="bi bi-bank"></i> 財產標籤資料</span>
+                                <div class="p-3 rounded border bg-light text-secondary detail-property-data" id="md_property_data">
+                                    <!-- 將由 JS 動態渲染 -->
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+window.defaultImgPath = "{% static 'img/default.jpg' %}";
+window.rawEquipmentData = {
+    {% for eq in equipments %}
+    "{{ eq.id }}": {
+        id: "{{ eq.id }}",
+        name: "{{ eq.name|escapejs }}",
+        brand_model: "{{ eq.brand_model|escapejs }}",
+        status: "{{ eq.status }}",
+        available: "{{ eq.available_qty }}",
+        total: "{{ eq.total_quantity }}",
+        unit: "{{ eq.unit }}",
+        remark: "{{ eq.remark|escapejs }}",
+        categories: [{% for c in eq.category_list %}"{{ c }}"{% if not forloop.last %},{% endif %}{% endfor %}],
+        // 💡 統一抓取依據順序排列好的圖片
+        images: [
+            {% for img in eq.images.all %}
+            "{{ img.image.url }}"{% if not forloop.last %},{% endif %}
+            {% endfor %}
+        ],
+        // 💡 匯入財產標籤 (沒有資料時預設傳入 N/A)
+        // 💡 修正：將 prop 改為陣列，遍歷所有屬於該器材的清冊紀錄
+        prop: [
+            {% for p in eq.properties.all %}
+            {
+                has_tag: "{{ p.has_property_tag|yesno:'true,false' }}",
+                category_no: "{{ p.category_no|default:'N/A'|escapejs }}",
+                start_seq: "{{ p.start_seq|default:'N/A'|escapejs }}",
+                end_seq: "{{ p.end_seq|default:'N/A'|escapejs }}",
+                summary: "{{ p.summary|default:'N/A'|escapejs }}",
+                brand: "{{ p.brand|default:'N/A'|escapejs }}",
+                useful_life: "{{ p.useful_life|default:'N/A'|escapejs }}",
+                unit: "{{ p.unit|default:'N/A'|escapejs }}",
+                qty: "{{ p.qty|default:'N/A'|escapejs }}",
+                account_date: "{{ p.account_date|default:'N/A'|escapejs }}",
+                purchase_date: "{{ p.purchase_date|default:'N/A'|escapejs }}"
+            }{% if not forloop.last %},{% endif %}
+            {% endfor %}
+        ]
+    }{% if not forloop.last %},{% endif %}
+    {% endfor %}
+};
+</script>
+{% endblock %}

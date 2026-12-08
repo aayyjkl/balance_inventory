@@ -1,0 +1,136 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}系統操作說明書{% endblock %}
+
+{% block content %}
+<div class="fade-in-section">
+
+    <!-- 頁首標題區塊 -->
+    <div class="row mb-4">
+        <div class="col-12 text-center">
+            <h2 class="fw-bold text-dark"><i class="bi bi-book"></i> Balance 器材管理系統操作說明書</h2>
+            <p class="text-muted">為 Balance 音響控制社幹部量身打造，快速上手前台與後台各項實用功能</p>
+        </div>
+    </div>
+
+    <!-- 說明書手風琴區塊 -->
+    <div class="row justify-content-center">
+        <div class="col-lg-10">
+            <div class="accordion shadow-sm" id="manualAccordion">
+
+                <!-- 1. 儀表板與全域介面 -->
+                <div class="accordion-item border-0 mb-3 rounded shadow-sm overflow-hidden">
+                    <h2 class="accordion-header" id="headingOne">
+                        <button class="accordion-button fw-bold fs-5 bg-white text-dark" type="button"
+                            data-bs-toggle="collapse" data-bs-target="#collapseOne" aria-expanded="true"
+                            aria-controls="collapseOne">
+                            📊 1. 儀表板與介面導覽
+                        </button>
+                    </h2>
+                    <div id="collapseOne" class="accordion-collapse collapse show" aria-labelledby="headingOne"
+                        data-bs-parent="#manualAccordion">
+                        <div class="accordion-body bg-light">
+                            <ul class="mb-0">
+                                <li class="mb-2"><strong>一眼掌握社團資產：</strong>
+                                    登入後的儀表板會幫你算好「維修中」、「在庫可用」及「出場外流」的器材總數，社辦剩下多少東西一目了然。</li>
+                                <li class="mb-2"><strong>快速追蹤近期活動：</strong> 畫面下方會自動列出最近 15
+                                    筆活動單據。你可以直接點擊按鈕進去清點器材，或者一鍵下載那場活動的 Excel 清冊，省去翻找的時間。</li>
+                                <li class="mb-2"><strong>護眼主題自由切換：</strong>
+                                    系統右上角有主題選單。如果你常常在半夜整理器材，可以切換到「深色模式」保護眼睛，系統會默默記住你的喜好，下次打開依然是你最習慣的介面。</li>
+                                <li class="mb-0"><strong>隨心所欲的資料排序：</strong>
+                                    看到表格時，只要點擊上方的標題（例如：建立順序、活動名稱），資料就會乖乖照著你的意思重新排列，並有箭頭提示你現在是從大到小還是從小到大。</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 2. 器材總表與查詢 -->
+                <div class="accordion-item border-0 mb-3 rounded shadow-sm overflow-hidden">
+                    <h2 class="accordion-header" id="headingTwo">
+                        <button class="accordion-button collapsed fw-bold fs-5 bg-white text-dark" type="button"
+                            data-bs-toggle="collapse" data-bs-target="#collapseTwo" aria-expanded="false"
+                            aria-controls="collapseTwo">
+                            📦 2. 找器材就像網購一樣簡單
+                        </button>
+                    </h2>
+                    <div id="collapseTwo" class="accordion-collapse collapse" aria-labelledby="headingTwo"
+                        data-bs-parent="#manualAccordion">
+                        <div class="accordion-body bg-light">
+                            <ul class="mb-0">
+                                <li class="mb-2"><strong>兩種瀏覽模式任你選：</strong>
+                                    習慣看圖找東西？上方的「卡片檢視」幫你排得清清楚楚；喜歡看整齊的數據？切換成「清單檢視」讓你像在看報表一樣方便。</li>
+                                <li class="mb-2"><strong>精準尋寶工具 (過濾器)：</strong>
+                                    畫面上方有「分類」和「狀態」按鈕，你可以疊加使用。例如：點擊「燈光」再點「維修中」，就能瞬間找出所有壞掉的燈光設備。</li>
+                                <li class="mb-2"><strong>超詳細器材履歷表：</strong>
+                                    點開任何一個器材的「查看」按鈕，會彈出完整的資訊視窗。裡面可以左右滑動看器材的各角度照片、查看剩餘庫存、注意事項，甚至連這台機器在學校財產清冊上的編號跟購買日期都一清二楚。
+                                </li>
+                                <li class="mb-0"><strong>找最新買的玩具：</strong> 卡片模式下支援超強大的下拉選單排序，預設就是「購置/入帳日期
+                                    (新→舊)」，讓你隨時知道社團最新添購了什麼好東西。</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 3. 活動進出場與器材點收 -->
+                <div class="accordion-item border-0 mb-3 rounded shadow-sm overflow-hidden">
+                    <h2 class="accordion-header" id="headingThree">
+                        <button class="accordion-button collapsed fw-bold fs-5 bg-white text-dark" type="button"
+                            data-bs-toggle="collapse" data-bs-target="#collapseThree" aria-expanded="false"
+                            aria-controls="collapseThree">
+                            📝 3. 辦活動與器材進出場
+                        </button>
+                    </h2>
+                    <div id="collapseThree" class="accordion-collapse collapse" aria-labelledby="headingThree"
+                        data-bs-parent="#manualAccordion">
+                        <div class="accordion-body bg-light">
+                            <ul class="mb-0">
+                                <li class="mb-2"><strong>貼心的日期自動填寫：</strong>
+                                    建立活動單據時，當你選好「出場日期」，系統會非常聰明地幫你把「返場日期」自動填上同一天，省去多點一次的麻煩。如果你不小心選錯讓返場比出場還早，系統也會立刻提醒你。
+                                </li>
+                                <li class="mb-2"><strong>不怕選錯器材 (圖文預覽)：</strong>
+                                    在清單挑選要帶出場的器材時，選單下方會立刻秀出該器材的「照片」與「備註提醒」，讓你知道這是不是你要的那個型號；同時會幫你鎖住最大可借出數量，絕對不會發生「幽靈器材」被借走的情況。
+                                </li>
+                                <li class="mb-2"><strong>多人同時拿器材也不怕 (並行保護)：</strong>
+                                    就算期末大會考，多個幹部同時開網頁在幫不同活動拉器材，系統背景也會默默幫你們把關總庫存，不用擔心同一個喇叭被兩個人同時借走。</li>
+                                <li class="mb-2"><strong>超滑順的無感點收 (自動存檔)：</strong>
+                                    器材還回社辦時，只要在格子裡輸入「點收數量」，游標一點開（失去焦點），系統就會在背後幫你自動存檔，並直接告訴你 ✅齊全 還是 ⚠️缺幾個，完全不用一直按儲存按鈕！
+                                </li>
+                                <li class="mb-0"><strong>一鍵生出美美報表：</strong> 點擊匯出 Excel，你就能拿到一份已經排版好、可以直接印出來的活動進出場確認單。
+                                </li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 4. 管理員後台專區 -->
+                <div class="accordion-item border-0 rounded shadow-sm overflow-hidden">
+                    <h2 class="accordion-header" id="headingFour">
+                        <button class="accordion-button collapsed fw-bold fs-5 bg-white text-dark" type="button"
+                            data-bs-toggle="collapse" data-bs-target="#collapseFour" aria-expanded="false"
+                            aria-controls="collapseFour">
+                            ⚙️ 4. 輕鬆搞定後台管理
+                        </button>
+                    </h2>
+                    <div id="collapseFour" class="accordion-collapse collapse" aria-labelledby="headingFour"
+                        data-bs-parent="#manualAccordion">
+                        <div class="accordion-body bg-light">
+                            <ul class="mb-0">
+                                <li class="mb-2"><strong>上傳照片不再塞爆空間：</strong>
+                                    照片來源參差不齊，系統會自動幫你把圖檔最佳化，讓前台網頁開得飛快又不會塞爆雲端空間。</li>
+                                <li class="mb-2"><strong>分類與單位隨心所欲：</strong>
+                                    新增器材時，一個設備可以勾選多個分類（例如它是燈光很常用的器材）；如果內建的「台、支」不夠用，你還可以直接手打輸入新的單位。</li>
+                                <li class="mb-2"><strong>財產清冊絕不遺漏：</strong>
+                                    要交接給下一屆時最怕財產對不起來。在後台只要勾選「這項有財產標籤」，系統就會溫柔但堅定地逼你把分類編號、購置日期等重要資訊填好，確保帳目清晰。</li>
+                                <li class="mb-0"><strong>一次匯出總表：</strong> 在後台的器材清單打勾，選擇匯出 Excel，一份包含所有財產標籤細節的完美報表就出來了！
+                                </li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

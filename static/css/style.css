@@ -1,0 +1,903 @@
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700;900&display=swap');
+
+body {
+    font-family: 'Noto Sans TC', sans-serif !important;
+    background-color: #f0f2f5; 
+    color: #212529;
+}
+
+.cursor-pointer {
+    cursor: pointer;
+}
+
+.clickable-card {
+    cursor: pointer;
+}
+
+.stat-card-accent-danger {
+    background-color: #A31621 !important;
+}
+
+.stat-card-accent-primary {
+    background-color: #0A58CA !important;
+}
+
+.minw-40 { min-width: 40px; }
+.minw-70 { min-width: 70px; }
+.minw-90 { min-width: 90px; }
+.minw-100 { min-width: 100px; }
+.minw-110 { min-width: 110px; }
+.minw-120 { min-width: 120px; }
+.minw-140 { min-width: 140px; }
+.minw-160 { min-width: 160px; }
+.minw-180 { min-width: 180px; }
+.minw-200 { min-width: 200px; }
+
+.w-70px { width: 70px; }
+.w-100px { width: 100px; }
+.w-40px { width: 40px; }
+
+.select-auto-pointer {
+    width: auto;
+    cursor: pointer;
+}
+
+.aspect-4-3 {
+    aspect-ratio: 4 / 3;
+}
+
+.bg-soft-surface {
+    background-color: #e9ecef;
+}
+
+.border-bottom-soft {
+    border-bottom: 2px solid #dee2e6;
+}
+
+.minh-110 {
+    min-height: 110px;
+}
+
+.badge-retired {
+    background-color: #495057 !important;
+}
+
+.badge-xs {
+    font-size: 0.75rem;
+}
+
+.thumb-box {
+    width: 60px;
+    aspect-ratio: 4 / 3;
+    background-color: #e9ecef;
+}
+
+.card-rounded-12 {
+    border-radius: 12px !important;
+}
+
+.detail-panel-right {
+    border-left: 1px solid #efefef;
+}
+
+.detail-scroll {
+    font-size: 0.95rem;
+    line-height: 1.5;
+}
+
+.detail-note {
+    white-space: pre-wrap;
+    min-height: 180px;
+    font-size: 0.9rem;
+}
+
+.detail-property-data {
+    font-size: 0.9rem;
+}
+
+.preview-box-hidden {
+    display: none;
+}
+
+.preview-img-container {
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    overflow: hidden;
+    border-radius: 0.25rem;
+    background: #f8f9fa;
+    align-items: center;
+    justify-content: center;
+}
+
+.preview-img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+}
+
+.preview-remark {
+    white-space: pre-wrap;
+}
+
+.row-r {
+    resize: vertical;
+    line-height: 1.5;
+}
+
+.d-none-important {
+    display: none !important;
+}
+
+.fs-075 {
+    font-size: 0.75rem;
+}
+
+.fs-09 {
+    font-size: 0.9rem;
+}
+
+.fs-095 {
+    font-size: 0.95rem;
+}
+
+.border-left-soft {
+    border-left: 1px solid #efefef;
+}
+
+.z-top-modal {
+    z-index: 1070;
+}
+
+.rounded-12 {
+    border-radius: 12px;
+}
+
+.site-footer-soft {
+    background-color: rgba(0, 0, 0, 0.04);
+}
+
+.equipment-preview-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 260px;
+    grid-template-areas:
+        "info image"
+        "remark image";
+    gap: 1rem;
+    align-items: start;
+}
+
+.equipment-preview-info {
+    grid-area: info;
+    min-width: 0;
+}
+
+.equipment-preview-remark {
+    grid-area: remark;
+    min-width: 0;
+    max-height: 195px;
+    overflow-y: auto;
+    padding-right: .25rem;
+}
+
+.equipment-preview-media {
+    grid-area: image;
+    width: 260px;
+    justify-self: end;
+}
+
+@media (max-width: 767.98px) {
+    .equipment-preview-layout {
+        grid-template-columns: 1fr;
+        grid-template-areas:
+            "info"
+            "image"
+            "remark";
+    }
+
+    .equipment-preview-media {
+        width: 100%;
+        justify-self: stretch;
+    }
+
+    .equipment-preview-remark {
+        max-height: none;
+        overflow-y: visible;
+        padding-right: 0;
+    }
+}
+/* --- Dashboard 專用 --- */
+.stat-card {
+    transition: transform 0.25s ease, box-shadow 0.25s ease !important;
+}
+.stat-card:hover {
+    transform: translateY(-6px) !important;
+    box-shadow: 0 12px 24px rgba(0, 0, 0, 0.18) !important;
+    cursor: default !important;
+}
+.recent-event-box {
+    background-color: #ffffff;
+    border: 1px solid #cfd8dc !important;
+    border-radius: 12px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.04);
+}
+/* --- 通用器材卡片 --- */
+.equipment-card {
+    background-color: #ffffff; 
+    border: 1px solid #cfd8dc !important;
+    border-radius: 12px; 
+    overflow: hidden;
+    transition: transform 0.25s cubic-bezier(0.165, 0.84, 0.44, 1), box-shadow 0.25s ease, border-color 0.25s ease;
+    cursor: pointer;
+}
+.equipment-card:hover {
+    transform: translateY(-6px);
+    box-shadow: 0 12px 25px rgba(0, 0, 0, 0.12) !important;
+    border-color: #0d6efd !important;
+}
+/* --- Modal 細節視窗與翻頁按鈕 --- */
+@media (min-width: 768px) {
+    /* 確保左側照片維持 550px，但右側文字不需要被強制拉開 */
+    .modal-body .row {
+        align-items: flex-start;
+    }
+}
+.object-fit-contain {
+    object-fit: contain;
+}
+.carousel-control-prev, .carousel-control-next {
+    width: 10%;
+    filter: drop-shadow(0px 2px 4px rgba(0,0,0,0.6));
+}
+/* 💡 將左右箭頭外掛在 Modal 視窗外部 */
+.modal-nav-btn {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 1060;
+    width: 48px;
+    height: 48px;
+    background-color: rgba(33, 37, 41, 0.85);
+    color: white;
+    border: 2px solid white;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s ease;
+    cursor: pointer;
+    /* 💡 復活按鈕的關鍵：讓 Bootstrap 允許這個懸浮按鈕接收滑鼠點擊 */
+    pointer-events: auto; 
+}
+.modal-nav-btn:hover {
+    background-color: #000;
+    transform: translateY(-50%) scale(1.1);
+}
+.modal-nav-btn-left {
+    left: -70px; /* 移至視窗左外側 */
+}
+.modal-nav-btn-right {
+    right: -70px; /* 移至視窗右外側 */
+}
+/* 小螢幕時自動往內縮以防破版 */
+@media (max-width: 1400px) {
+    .modal-nav-btn-left { left: -10px; }
+    .modal-nav-btn-right { right: -10px; }
+}
+
+@keyframes fadeIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+.fade-in-section { animation: fadeIn 0.35s ease-out forwards; }
+/* 💡 新增樣式：讓左右按鈕有半透明黑色圓底，避免白底照片看不見 */
+.carousel-control-prev-icon,
+.carousel-control-next-icon {
+    background-color: rgba(0, 0, 0, 0.5);
+    border-radius: 50%;
+    background-size: 60%;
+    width: 3rem;
+    height: 3rem;
+    }
+/* --- Modal 細節視窗排版修正 --- */
+@media (min-width: 768px) {
+    .detail-right-panel {
+        position: absolute !important;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        width: 41.666667%; /* 佔比 5/12，對應 col-md-5 */
+    }
+}
+/* --- 全域佈局擴展 (適應寬螢幕與手機自適應) --- */
+.container-layout {
+    width: 100%;
+    margin-right: auto;
+    margin-left: auto;
+    /* 預設維持 Bootstrap 的內邊距 */
+    padding-right: var(--bs-gutter-x, 1rem);
+    padding-left: var(--bs-gutter-x, 1rem);
+    /* 將最大寬度拉寬，突破預設限制，充分利用 1080P/2K 螢幕空間 */
+    max-width: 1600px; 
+}
+
+/* 手機版專屬微調：進一步將兩側留白縮小，讓手機螢幕能顯示更多內容 */
+@media (max-width: 767.98px) {
+    .container-layout {
+        padding-right: 0.5rem;
+        padding-left: 0.5rem;
+    }
+}
+/* --- 手機版動態滑動篩選列 (不顯示捲動條) --- */
+.mobile-scroll-x {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 4px;
+    width: 100%;
+}
+
+.equipment-topbar-main {
+    min-width: 0;
+}
+
+.equipment-topbar-controls {
+    min-width: 0;
+}
+
+.equipment-topbar-actions {
+    min-width: 0;
+}
+
+.equipment-topbar-sort .form-select {
+    min-width: 260px;
+    max-width: 320px;
+}
+
+.equipment-topbar-chipgroup {
+    min-width: 0;
+}
+
+@media (min-width: 992px) {
+    .equipment-topbar-actions {
+        gap: 0.5rem !important;
+    }
+
+    .equipment-topbar-chipgroup .btn {
+        padding-left: 0.7rem !important;
+        padding-right: 0.7rem !important;
+    }
+}
+
+.equipment-filter-panel {
+    contain: layout paint;
+}
+
+.equipment-filter-row {
+    min-width: 0;
+}
+
+.equipment-filter-label {
+    flex: 0 0 auto;
+    margin-top: 0.2rem;
+}
+
+.equipment-filter-chips {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.equipment-filter-chips .btn {
+    white-space: nowrap;
+}
+/* 隱藏 Chrome, Safari, Opera 的捲動條 */
+.mobile-scroll-x::-webkit-scrollbar {
+    display: none;
+}
+
+/* 手機版雙欄卡片細節微調（防止字體過大擠壓破版） */
+@media (max-width: 575.98px) {
+    .f-filter-label {
+        font-size: 0.85rem !important;
+    }
+    .equipment-card h6 {
+        font-size: 0.88rem !important;
+        line-height: 1.2;
+    }
+    .equipment-card p {
+        font-size: 0.75rem !important;
+    }
+    .equipment-card .fs-5 {
+        font-size: 1.1rem !important; /* 調整手機版可用數量的數字大小 */
+    }
+    .equipment-card .p-3 {
+        padding: 0.75rem !important; /* 縮減卡片內邊距，留給文字更多空間 */
+    }
+}
+/* ==========================================================================
+   📱 手機版原生 App 體感優化 (大按鈕、高易讀性、防誤觸)
+   ========================================================================== */
+@media (max-width: 767.98px) {
+    /* 1. 全域間距調整，保留適當呼吸空間，不那麼壓迫 */
+    .container-layout, .container {
+        padding-right: 12px !important;
+        padding-left: 12px !important;
+    }
+
+    /* 2. 篩選列 App 化：大標籤、大按鈕、藥丸造型 */
+    .bg-white.p-2, .bg-white.p-3 {
+        padding: 12px !important;
+        border-radius: 12px !important;
+    }
+
+    .equipment-topbar {
+        align-items: flex-start !important;
+    }
+
+    .equipment-topbar-main,
+    .equipment-topbar-controls {
+        width: 100%;
+    }
+
+    .equipment-topbar-actions {
+        width: 100%;
+        align-items: stretch !important;
+    }
+
+    .equipment-topbar-status,
+    .equipment-topbar-category,
+    .equipment-topbar-sort,
+    .equipment-topbar-view,
+    .equipment-topbar-actions > a {
+        width: 100%;
+    }
+
+    .equipment-topbar-sort .form-select {
+        width: 100%;
+        min-width: 0;
+    }
+
+    .equipment-topbar-controls .form-select {
+        width: 100%;
+    }
+
+    .equipment-topbar-controls .btn-group {
+        width: 100%;
+    }
+
+    .equipment-topbar-controls .btn-group .btn {
+        flex: 1 1 50%;
+    }
+
+    .equipment-topbar-chipgroup {
+        display: grid !important;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.5rem !important;
+        width: 100%;
+    }
+
+    .equipment-topbar-chipgroup .btn {
+        width: 100%;
+        min-width: 0;
+    }
+
+    .equipment-filter-row {
+        flex-direction: column !important;
+        align-items: stretch !important;
+        gap: 0.5rem !important;
+    }
+
+    .equipment-filter-label {
+        margin-right: 0 !important;
+    }
+
+    .equipment-filter-chips {
+        display: grid !important;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.5rem !important;
+        width: 100%;
+        overflow: visible !important;
+        padding-bottom: 0 !important;
+    }
+
+    .equipment-filter-chips .btn,
+    .equipment-filter-chips .btn-sm {
+        width: 100%;
+        min-width: 0;
+        padding-left: 0.75rem !important;
+        padding-right: 0.75rem !important;
+    }
+
+    /* 放寬兩行篩選之間的間距 */
+    .d-flex.flex-column.gap-2 {
+        gap: 12px !important;
+    }
+
+    /* 放大左側「分類：」、「狀態：」字體，不再需要瞇眼看 */
+    .f-filter-label {
+        font-size: 1rem !important; 
+        font-weight: 700 !important;
+        color: #333 !important;
+        margin-right: 8px !important;
+    }
+
+    /* --- 核心：橫向滑動區的按鈕放大 --- */
+    .mobile-scroll-x {
+        gap: 10px !important; /* 按鈕拉開距離，防止胖手指誤觸 */
+        padding-bottom: 8px !important;
+    }
+
+    .mobile-scroll-x .btn, .mobile-scroll-x .btn-sm {
+        padding: 8px 18px !important; /* 加寬左右內邊距 */
+        font-size: 0.95rem !important; /* 放大按鈕字體 */
+        min-height: 40px !important; /* 強制最小觸控高度 40px (Apple/Google 設計規範) */
+        border-radius: 50rem !important; /* 變成像 IG/YouTube 那種圓潤的藥丸按鈕 */
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 600;
+    }
+
+    /* 3. 器材卡片網格 (雙欄) 高清化 */
+    #gridView {
+        --bs-g-x: 10px !important;
+        --bs-g-y: 12px !important;
+    }
+
+    .equipment-card, #gridView .card {
+        border-radius: 12px !important; /* 更柔和的圓角 */
+        box-shadow: 0 2px 6px rgba(0,0,0,0.06) !important;
+    }
+
+    /* 卡片資訊區塊加大留白，字體加粗放大 */
+    .equipment-card .p-3, #gridView .card-body {
+        padding: 12px !important; 
+    }
+
+    .equipment-card h6, #gridView .card-title {
+        font-size: 1.05rem !important; /* 器材標題明確放大 */
+        line-height: 1.4 !important;
+        margin-bottom: 8px !important;
+        color: #212529 !important;
+    }
+
+    /* 狀態 Badge 放大 */
+    .equipment-card .badge, #gridView .badge {
+        font-size: 0.75rem !important;
+        padding: 0.45em 0.65em !important;
+    }
+
+    /* 庫存數字特別放大凸顯 */
+    .equipment-card .fs-5 {
+        font-size: 1.25rem !important; 
+        font-weight: 800 !important;
+    }
+}
+/* ==========================================================================
+   📱 APP 全域深度體感優化 (儀表板、活動進出場、所有表單)
+   ========================================================================== */
+@media (max-width: 767.98px) {
+    /* 1. 導覽列 APP 化：加大點擊熱區 */
+    .navbar { padding: 12px 0 !important; }
+    .navbar-brand { font-size: 1.15rem !important; }
+    .nav-link { 
+        padding: 12px 0 !important; 
+        font-size: 1.1rem !important; 
+        border-bottom: 1px solid rgba(255,255,255,0.1);
+    }
+
+    /* 2. 所有輸入框、下拉選單強制符合 iOS/Android 觸控高度 (至少 48px) */
+    input.form-control, select.form-select, input[type="date"] {
+        min-height: 48px !important;
+        font-size: 16px !important; /* 💡 16px 絕對必要：可防止 iOS 點擊輸入框時畫面被強制放大 */
+        border-radius: 12px !important;
+        padding: 10px 16px !important;
+    }
+
+    /* 3. 全域按鈕放大，變成好按的胖胖鍵 */
+    .btn {
+        min-height: 48px !important;
+        font-size: 1.05rem !important;
+        border-radius: 12px !important;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 700 !important;
+    }
+
+    /* 如果是小按鈕 (btn-sm) 也要維持基本觸控面積 */
+    .btn-sm { min-height: 38px !important; font-size: 0.95rem !important; }
+
+    /* 4. 表格資料 APP 化 (針對儀表板、活動點交清單) */
+    .table td, .table th {
+        padding: 14px 10px !important; /* 加大行高 */
+        font-size: 1rem !important; /* 放大表格字體 */
+        vertical-align: middle !important;
+    }
+    
+    /* 讓表格內的備註輸入框、數量調整框也能被輕易點擊 */
+    .table input.form-control-sm {
+        min-height: 40px !important;
+        font-size: 16px !important; 
+    }
+
+    /* 5. 儀表板卡片大字化 */
+    .stat-card .display-5 { font-size: 2.5rem !important; }
+    .stat-card h6 { font-size: 1.1rem !important; }
+}
+/* ==========================================================================
+   🛠️ 全域防破版修復 (解決長網址、長標題超出範圍的問題)
+   ========================================================================== */
+
+/* 1. 針對所有內容區塊：強制長網址、連續英數字在碰到邊界時自動折行 */
+.modal-body, 
+.card-body, 
+.table td, 
+p, span, div {
+    overflow-wrap: break-word !important;
+    word-wrap: break-word !important;
+    word-break: break-word !important; 
+}
+
+/* 2. 針對所有標題 (視窗標題、卡片標題)：解除單行限制，允許太長時自動換下一行 */
+.modal-title,
+.card-title,
+h1, h2, h3, h4, h5, h6 {
+    white-space: normal !important; /* 💡 關鍵：解除 Bootstrap 預設的 nowrap (不換行) 限制 */
+    overflow-wrap: break-word !important;
+    word-wrap: break-word !important;
+    line-height: 1.4 !important; /* 換行後增加一點行距，閱讀起來才不會太擠 */
+}
+/* ==========================================================================
+   ✖️ 強化彈出視窗關閉按鈕 (X) 辨識度
+   ========================================================================== */
+.modal .btn-close {
+    background-color: rgba(255, 255, 255, 0.85) !important; /* 加上半透明的純白底色 */
+    border-radius: 50% !important; /* 讓背景變成漂亮的圓形 */
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3) !important; /* 加一圈淡淡的黑色陰影 (遇到全白照片也能凸顯) */
+    opacity: 0.8 !important; /* 提高 Bootstrap 預設的透明度，讓它更亮 */
+    padding: 0.5rem !important; /* 稍微撐開圓圈的範圍，不僅好看也更好點擊 */
+    transition: all 0.2s ease-in-out; /* 增加滑順的漸變動畫 */
+}
+
+/* 點擊或滑鼠游標移上去時的互動效果 */
+.modal .btn-close:hover,
+.modal .btn-close:focus {
+    opacity: 1 !important; /* 變成完全不透明 */
+    background-color: #ffffff !important; /* 變成純白底 */
+    transform: scale(1.1); /* 稍微放大一點點，增加回饋感 */
+}
+/* ==========================================================================
+   🌙 Balance 系統專屬深色模式對比度與色彩覆蓋
+   ========================================================================== */
+[data-bs-theme="dark"] {
+    --bs-body-bg: #121214;
+    --bs-body-color: #f1f3f5;
+}
+
+[data-bs-theme="dark"] body {
+    background-color: var(--bs-body-bg) !important;
+    color: var(--bs-body-color) !important;
+}
+
+/* 1. 強制覆蓋寫死在 HTML 內部的 bg-white 區塊 */
+[data-bs-theme="dark"] .bg-white,
+[data-bs-theme="dark"] .card-body.bg-white,
+[data-bs-theme="dark"] .recent-event-box.bg-white,
+[data-bs-theme="dark"] .equipment-card,
+[data-bs-theme="dark"] .table-responsive.bg-white,
+[data-bs-theme="dark"] .detail-right-panel.bg-white {
+    background-color: #1e1e24 !important;
+    color: #e9ecef !important;
+    border-color: #2d2d34 !important;
+}
+
+/* 2. 強制修復文字對比度：解決深色背景配黑字 (.text-dark) 的致命缺點 */
+[data-bs-theme="dark"] .text-dark,
+[data-bs-theme="dark"] h2.text-dark,
+[data-bs-theme="dark"] h4.text-dark,
+[data-bs-theme="dark"] h5.text-dark,
+[data-bs-theme="dark"] h6.text-dark,
+[data-bs-theme="dark"] td.text-dark,
+[data-bs-theme="dark"] span.text-dark,
+[data-bs-theme="dark"] #previewName {
+    color: #ffffff !important;
+}
+
+/* 3. 調整次要文字 (.text-muted) 確保不會太暗 */
+[data-bs-theme="dark"] .text-muted,
+[data-bs-theme="dark"] p.text-muted,
+[data-bs-theme="dark"] .text-secondary {
+    color: #adb5bd !important;
+}
+
+/* 4. 修改灰底區塊 (.bg-light) 與器材預覽說明 */
+[data-bs-theme="dark"] .bg-light,
+[data-bs-theme="dark"] .border.rounded.bg-light,
+[data-bs-theme="dark"] #equipmentPreview.bg-light,
+[data-bs-theme="dark"] #md_remark {
+    background-color: #2b2b36 !important;
+    color: #e9ecef !important;
+    border-color: #3e3e4f !important;
+}
+
+/* 5. 儀表板最近活動紀錄表格調和 */
+[data-bs-theme="dark"] .table-light,
+[data-bs-theme="dark"] .table-light th {
+    background-color: #25252e !important;
+    color: #ffffff !important;
+    border-color: #3a3a4a !important;
+}
+[data-bs-theme="dark"] .table {
+    --bs-table-hover-bg: #2d2d38;
+    color: #e9ecef;
+}
+
+/* 6. 輸入框與下拉選單優化（防止亮白破防） */
+[data-bs-theme="dark"] input.form-control,
+[data-bs-theme="dark"] select.form-select,
+[data-bs-theme="dark"] textarea.form-control {
+    background-color: #1e1e24 !important;
+    color: #ffffff !important;
+    border-color: #4a4a5a !important;
+}
+[data-bs-theme="dark"] input.form-control:focus,
+[data-bs-theme="dark"] select.form-select:focus {
+    background-color: #25252e !important;
+    border-color: #0d6efd !important;
+}
+
+/* 7. 頁尾底部區塊微調 */
+[data-bs-theme="dark"] footer.border-top {
+    background-color: #18181c !important;
+    border-color: #2d2d34 !important;
+}
+
+/* 8. 修正分類按鈕（如燈光、音響在深色模式下的邊框色） */
+/* 💡 加上 :not(.active) 確保只有在「未啟用」時背景才透明，不影響點亮時的顏色 */
+[data-bs-theme="dark"] .btn-outline-warning:not(.active),
+[data-bs-theme="dark"] .btn-outline-info:not(.active),
+[data-bs-theme="dark"] .btn-outline-success:not(.active) {
+    background-color: transparent !important;
+}
+[data-bs-theme="dark"] .btn-outline-warning.active,
+[data-bs-theme="dark"] .btn-outline-info.active,
+[data-bs-theme="dark"] .btn-outline-success.active {
+    color: #000000 !important; /* 確保高亮選取時文字仍清晰 */
+}
+/* ==========================================================================
+   🌙 補充修正：照片區塊底色與按鈕對比度
+   ========================================================================== */
+
+/* 9. 修正器材卡片與預覽視窗的「照片區塊底色」 */
+/* 涵蓋 Bootstrap 常用的背景與圖片外框類別 */
+[data-bs-theme="dark"] .equipment-card .bg-light,
+[data-bs-theme="dark"] .equipment-card .bg-body-tertiary,
+[data-bs-theme="dark"] .equipment-card .img-thumbnail,
+[data-bs-theme="dark"] .modal-content .bg-light,
+[data-bs-theme="dark"] .modal-content .bg-body-tertiary,
+[data-bs-theme="dark"] .modal-content .img-thumbnail,
+[data-bs-theme="dark"] .ratio /* 如果照片有使用比例容器 */ {
+    background-color: #1e1e24 !important;
+    border-color: #2d2d34 !important;
+}
+
+/* 10. 修正「儲存並回首頁」等次要按鈕在深色模式下太暗的問題 */
+/* 針對 btn-outline-dark 與 btn-outline-secondary 進行反轉提亮 */
+[data-bs-theme="dark"] .btn-outline-dark,
+[data-bs-theme="dark"] .btn-outline-secondary {
+    color: #ced4da !important;
+    border-color: #6c757d !important;
+}
+[data-bs-theme="dark"] .btn-outline-dark:hover,
+[data-bs-theme="dark"] .btn-outline-secondary:hover {
+    background-color: #6c757d !important;
+    color: #ffffff !important;
+}
+
+/* 針對 btn-light 進行降灰處理 (避免太刺眼，但確保字體清晰) */
+[data-bs-theme="dark"] .btn-light {
+    background-color: #2b2b36 !important;
+    color: #e9ecef !important;
+    border-color: #3e3e4f !important;
+}
+[data-bs-theme="dark"] .btn-light:hover {
+    background-color: #3e3e4f !important;
+    color: #ffffff !important;
+    border-color: #4a4a5a !important;
+}
+/* ==========================================================================
+   🌙 終極強制修正：器材卡片與視窗的圖片區域底色
+   ========================================================================== */
+
+/* 1. 透過屬性選擇器，直接把卡片與 Modal 內所有帶有白底/灰底 class 的容器強制轉暗 */
+[data-bs-theme="dark"] .equipment-card [class*="bg-white"],
+[data-bs-theme="dark"] .equipment-card [class*="bg-light"],
+[data-bs-theme="dark"] .equipment-card [class*="bg-body-tertiary"],
+[data-bs-theme="dark"] .modal-content [class*="bg-white"],
+[data-bs-theme="dark"] .modal-content [class*="bg-light"],
+[data-bs-theme="dark"] .modal-content [class*="bg-body-tertiary"] {
+    background-color: #1e1e24 !important;
+    border-color: #2d2d34 !important; /* 同步修正圖片下方的分隔線顏色 */
+}
+
+/* 2. 透過結構選擇器，強制鎖定卡片的第一個區塊 (通常是圖片的 wrapper) */
+[data-bs-theme="dark"] .equipment-card > div:first-child,
+[data-bs-theme="dark"] .equipment-card > a:first-child {
+    background-color: #1e1e24 !important;
+    border-bottom-color: #2d2d34 !important;
+}
+
+/* 3. 確保圖片本身如果是透明 PNG，不會自帶白底 */
+[data-bs-theme="dark"] .equipment-card img,
+[data-bs-theme="dark"] .equipment-card .card-img-top,
+[data-bs-theme="dark"] .modal-body img {
+    background-color: transparent !important;
+}
+/* ==========================================================================
+   🌙 針對「點開的器材詳細視窗 (Modal)」終極修正
+   ========================================================================== */
+
+/* 1. 強制整個 Modal 容器為深色 */
+[data-bs-theme="dark"] .modal-content {
+    background-color: #1e1e24 !important;
+    color: #f1f3f5 !important;
+    border-color: #3e3e4f !important;
+}
+
+/* 2. 修正標題列與底部的分隔線 */
+[data-bs-theme="dark"] .modal-header,
+[data-bs-theme="dark"] .modal-footer {
+    border-color: #2d2d34 !important;
+}
+
+/* 3. 🚨 最關鍵：強制將 Modal 內部包裝圖片的 div 底色轉暗 */
+/* 💡 修正：加入 :not(.badge) 排除條件，保護分類標籤的彩色背景不被黑化 */
+[data-bs-theme="dark"] .modal-body [class*="bg-"]:not(.badge),
+[data-bs-theme="dark"] .modal-body > div:first-child:not(.badge) {
+    background-color: #18181c !important; 
+    border-color: #2d2d34 !important;
+}
+
+/* ==========================================================================
+   🏷️ 補充修正：保護彩色分類標籤在深色模式下的文字對比度
+   ========================================================================== */
+/* 避免黃色(燈光)、淺藍色(音響)標籤在深色模式下變成白字而難以閱讀 */
+[data-bs-theme="dark"] .badge.text-dark {
+    color: #212529 !important;
+}
+
+/* 4. 確保圖片本身沒有自帶白底 */
+[data-bs-theme="dark"] .modal-body img {
+    background-color: transparent !important;
+}
+
+/* 5. 修正右上角「X」關閉按鈕（Bootstrap 預設是黑色的 X，在深色模式會看不見） */
+[data-bs-theme="dark"] .btn-close {
+    filter: invert(1) grayscale(100%) brightness(200%) !important;
+}
+
+/* ==========================================================================
+   🖱️ 表頭排序可點擊樣式 (支援淺色與深色模式強制覆寫)
+   ========================================================================== */
+.cursor-pointer {
+    cursor: pointer;
+    user-select: none;
+    transition: color 0.2s ease, background-color 0.2s ease;
+}
+
+/* 一般/淺色模式下的 Hover 狀態：加上 !important 突破 Bootstrap 原生表格底色限制 */
+.cursor-pointer:hover {
+    color: #0d6efd !important;
+    background-color: rgba(13, 110, 253, 0.08) !important; 
+}
+
+/* 深色模式下的 Hover 狀態：用更明確的選擇器突破原本 .table-light th 寫死的 !important 限制 */
+[data-bs-theme="dark"] .cursor-pointer:hover,
+[data-bs-theme="dark"] .table-light th.cursor-pointer:hover,
+[data-bs-theme="dark"] .table-dark th.cursor-pointer:hover {
+    color: #6ea8fe !important; /* 深色模式下改用稍微亮一點的藍色，對比度更好 */
+    background-color: rgba(110, 168, 254, 0.15) !important;
+}
