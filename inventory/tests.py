@@ -378,3 +378,11 @@ class EventManageBatchAndCategoryTests(TestCase):
 
         ev_resp = self.client.get(self.url)
         self.assertContains(ev_resp, 'data-scroll-for="evCatFilterChips"')
+
+    def test_manual_page_renders_updated_sections(self):
+        resp = self.client.get(reverse('manual'))
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, '多選批量加入')
+        self.assertContains(resp, '左右分割')
+        self.assertContains(resp, '左右滑動')
+        self.assertContains(resp, 'A4 橫向')
