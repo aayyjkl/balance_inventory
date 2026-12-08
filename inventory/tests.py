@@ -1,3 +1,388 @@
+from datetime import date
+from io import BytesIO
+import openpyxl
+from django.contrib.auth import get_user_model
+from django.contrib.messages import get_messages
 from django.test import TestCase
+from django.urls import reverse
+from .admin import export_equipment_to_excel
+from .models import Equipment, EquipmentProperty, Event, EventEquipment
 
-# Create your tests here.
+
+class EventManageBatchAndCategoryTests(TestCase):
+    def setUp(self):
+        User = get_user_model()
+        self.user = User.objects.create_user(username='tester', password='password123')
+        self.client.force_login(self.user)
+
+        self.event = Event.objects.create(
+            event_id='115B-T001',
+            name='測試音樂會',
+            location='學生活動中心',
+            date=date(2026, 12, 10),
+            return_date=date(2026, 12, 11),
+            manager='測試員',
+        )
+        self.url = reverse('event_manage', kwargs={'event_id': self.event.event_id})
+
+        self.eq_light = Equipment.objects.create(
+            name='PAR 燈',
+            brand_model='LED-64',
+            category='燈光,常用',
+            status='正常',
+            total_quantity=10,
+            available_qty=10,
+            unit='盞',
+        )
+        self.eq_audio = Equipment.objects.create(
+            name='無線麥克風',
+            brand_model='MIPRO ACT-58B',
+            category='音響',
+            status='正常',
+            total_quantity=6,
+            available_qty=6,
+            unit='支',
+        )
+        self.eq_other = Equipment.objects.create(
+            name='延長線',
+            brand_model='10M',
+            category='其他',
+            status='正常',
+            total_quantity=5,
+            available_qty=5,
+            unit='條',
+        )
+        self.eq_uncategorized = Equipment.objects.create(
+            name='工具箱',
+            brand_model='',
+            category='',
+            status='正常',
+            total_quantity=2,
+            available_qty=2,
+            unit='箱',
+        )
+        self.eq_repair = Equipment.objects.create(
+            name='故障擴大機',
+            brand_model='AMP-X',
+            category='音響',
+            status='維修',
+            total_quantity=3,
+            available_qty=3,
+            unit='台',
+        )
+
+    def test_empty_records_table_uses_colspan_8(self):
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, '<th class="minw-110">分類</th>', html=True)
+        self.assertContains(response, 'colspan="8"')
+
+    def test_added_records_display_category_badges_matching_equipment_list(self):
+        EventEquipment.objects.create(event=self.event, equipment=self.eq_light, checkout_qty=2)
+        EventEquipment.objects.create(event=self.event, equipment=self.eq_audio, checkout_qty=1)
+        EventEquipment.objects.create(event=self.event, equipment=self.eq_other, checkout_qty=1)
+        EventEquipment.objects.create(event=self.event, equipment=self.eq_uncategorized, checkout_qty=1)
+
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, '<span class="badge bg-warning text-dark">燈光</span>', html=True)
+        self.assertContains(response, '<span class="badge bg-success text-white">常用</span>', html=True)
+        self.assertContains(response, '<span class="badge bg-info text-dark">音響</span>', html=True)
+        self.assertContains(response, '<span class="badge bg-secondary text-white">其他</span>', html=True)
+        self.assertContains(response, '<span class="badge bg-secondary text-white">未分類</span>', html=True)
+
+    def test_batch_add_equipment_success_and_accumulate_existing_record(self):
+        response = self.client.post(self.url, {
+            'action': 'batch_add_equipment',
+            'equipment_ids': [str(self.eq_light.id), str(self.eq_audio.id)],
+            f'qty_{self.eq_light.id}': '3',
+            f'qty_{self.eq_audio.id}': '2',
+        })
+        self.assertEqual(response.status_code, 302)
+
+        self.eq_light.refresh_from_db()
+        self.eq_audio.refresh_from_db()
+        self.assertEqual(self.eq_light.available_qty, 7)
+        self.assertEqual(self.eq_audio.available_qty, 4)
+
+        rec_light = EventEquipment.objects.get(event=self.event, equipment=self.eq_light)
+        rec_audio = EventEquipment.objects.get(event=self.event, equipment=self.eq_audio)
+        self.assertEqual(rec_light.checkout_qty, 3)
+        self.assertEqual(rec_audio.checkout_qty, 2)
+
+        # 同活動再次加入相同器材應累加 checkout_qty 並扣減剩餘庫存
+        response2 = self.client.post(self.url, {
+            'action': 'batch_add_equipment',
+            'equipment_ids': [str(self.eq_light.id), str(self.eq_other.id)],
+            f'qty_{self.eq_light.id}': '2',
+            f'qty_{self.eq_other.id}': '4',
+        })
+        self.assertEqual(response2.status_code, 302)
+
+        self.eq_light.refresh_from_db()
+        self.eq_other.refresh_from_db()
+        rec_light.refresh_from_db()
+        rec_other = EventEquipment.objects.get(event=self.event, equipment=self.eq_other)
+        self.assertEqual(rec_light.checkout_qty, 5)
+        self.assertEqual(self.eq_light.available_qty, 5)
+        self.assertEqual(rec_other.checkout_qty, 4)
+        self.assertEqual(self.eq_other.available_qty, 1)
+
+    def test_batch_add_rolls_back_all_when_any_equipment_insufficient_or_in_repair(self):
+        # 其中一項足夠 (eq_light=3)，另一項超限 (eq_audio=99) -> 整批應全部拒絕
+        response = self.client.post(self.url, {
+            'action': 'batch_add_equipment',
+            'equipment_ids': [str(self.eq_light.id), str(self.eq_audio.id)],
+            f'qty_{self.eq_light.id}': '3',
+            f'qty_{self.eq_audio.id}': '99',
+        })
+        self.assertEqual(response.status_code, 302)
+
+        self.eq_light.refresh_from_db()
+        self.eq_audio.refresh_from_db()
+        self.assertEqual(self.eq_light.available_qty, 10)
+        self.assertEqual(self.eq_audio.available_qty, 6)
+        self.assertFalse(EventEquipment.objects.filter(event=self.event).exists())
+
+        msgs = [str(m) for m in get_messages(response.wsgi_request)]
+        self.assertTrue(any('庫存不足' in m for m in msgs))
+
+        # 含維修中器材亦應整批拒絕
+        response_repair = self.client.post(self.url, {
+            'action': 'batch_add_equipment',
+            'equipment_ids': [str(self.eq_light.id), str(self.eq_repair.id)],
+            f'qty_{self.eq_light.id}': '1',
+            f'qty_{self.eq_repair.id}': '1',
+        })
+        self.assertEqual(response_repair.status_code, 302)
+        self.eq_light.refresh_from_db()
+        self.eq_repair.refresh_from_db()
+        self.assertEqual(self.eq_light.available_qty, 10)
+        self.assertEqual(self.eq_repair.available_qty, 3)
+        self.assertFalse(EventEquipment.objects.filter(event=self.event).exists())
+
+    def test_batch_add_rejects_empty_and_invalid_inputs(self):
+        # 空勾選
+        resp_empty = self.client.post(self.url, {'action': 'batch_add_equipment'})
+        self.assertEqual(resp_empty.status_code, 302)
+        self.assertFalse(EventEquipment.objects.filter(event=self.event).exists())
+
+        # 非數字數量
+        resp_nan = self.client.post(self.url, {
+            'action': 'batch_add_equipment',
+            'equipment_ids': [str(self.eq_light.id)],
+            f'qty_{self.eq_light.id}': 'abc',
+        })
+        self.assertEqual(resp_nan.status_code, 302)
+
+        # 數量 <= 0
+        resp_zero = self.client.post(self.url, {
+            'action': 'batch_add_equipment',
+            'equipment_ids': [str(self.eq_light.id)],
+            f'qty_{self.eq_light.id}': '0',
+        })
+        self.assertEqual(resp_zero.status_code, 302)
+
+        # 非數字 ID
+        resp_bad_id = self.client.post(self.url, {
+            'action': 'batch_add_equipment',
+            'equipment_ids': ['invalid'],
+        })
+        self.assertEqual(resp_bad_id.status_code, 302)
+
+        self.eq_light.refresh_from_db()
+        self.assertEqual(self.eq_light.available_qty, 10)
+        self.assertFalse(EventEquipment.objects.filter(event=self.event).exists())
+
+    def test_existing_update_row_and_batch_delete_records_still_work(self):
+        # 先批量加入兩筆
+        self.client.post(self.url, {
+            'action': 'batch_add_equipment',
+            'equipment_ids': [str(self.eq_light.id), str(self.eq_audio.id)],
+            f'qty_{self.eq_light.id}': '4',
+            f'qty_{self.eq_audio.id}': '3',
+        })
+        rec_light = EventEquipment.objects.get(event=self.event, equipment=self.eq_light)
+        rec_audio = EventEquipment.objects.get(event=self.event, equipment=self.eq_audio)
+
+        # 模擬失焦點收返場 (update_row)
+        resp_update = self.client.post(self.url, {
+            'action': 'update_row',
+            'record_id': str(rec_light.id),
+            'checkin_qty': '2',
+            'remark': '先歸還2盞',
+        })
+        self.assertEqual(resp_update.status_code, 302)
+        rec_light.refresh_from_db()
+        self.eq_light.refresh_from_db()
+        self.assertEqual(rec_light.checkin_qty, 2)
+        self.assertEqual(rec_light.remark, '先歸還2盞')
+        self.assertEqual(self.eq_light.available_qty, 8)
+
+        # 模擬批量移除 (batch_delete_records)，應釋放未歸還數量
+        resp_del = self.client.post(self.url, {
+            'action': 'batch_delete_records',
+            'record_ids': [str(rec_light.id), str(rec_audio.id)],
+        })
+        self.assertEqual(resp_del.status_code, 302)
+        self.eq_light.refresh_from_db()
+        self.eq_audio.refresh_from_db()
+        self.assertEqual(self.eq_light.available_qty, 10)
+        self.assertEqual(self.eq_audio.available_qty, 6)
+        self.assertFalse(EventEquipment.objects.filter(event=self.event).exists())
+
+    def test_event_manage_preview_position_and_return_reminder(self):
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        html = response.content.decode('utf-8')
+        self.assertIn('⚠️ 提醒：活動使用中之器材須完成返場點收後，才可於其他活動再次新增', html)
+        self.assertIn('id="eqPickerWorkspace"', html)
+        self.assertIn('id="btnClosePreview"', html)
+
+        workspace_idx = html.index('id="eqPickerWorkspace"')
+        preview_idx = html.index('id="equipmentPreview"')
+        batch_btn_idx = html.index('id="btnBatchAdd"')
+        self.assertLess(workspace_idx, preview_idx)
+        self.assertLess(preview_idx, batch_btn_idx)
+
+    def test_export_event_excel_blank_zero_checkin_with_border(self):
+        long_event_eq = Equipment.objects.create(
+            name='超長測試器材名稱一二三四五六七八九十',
+            brand_model='SHURE ULXD4Q Quad-Channel Receiver',
+            category='音響',
+            status='正常',
+            total_quantity=4,
+            available_qty=4,
+            unit='台',
+        )
+        EventEquipment.objects.create(
+            event=self.event, equipment=long_event_eq, checkout_qty=3, checkin_qty=0,
+            remark='活動結束後請優先收回天線與電源線配件包'
+        )
+        EventEquipment.objects.create(
+            event=self.event, equipment=self.eq_audio, checkout_qty=4, checkin_qty=2
+        )
+
+        export_url = reverse('export_event_excel', kwargs={'event_id': self.event.event_id})
+        response = self.client.get(export_url)
+        self.assertEqual(response.status_code, 200)
+
+        wb = openpyxl.load_workbook(BytesIO(response.content))
+        ws = wb.active
+
+        # 第 8 列為標題列，第 9、10 列為資料列，D 欄(第4欄)為點收返場
+        self.assertIsNone(ws['D9'].value)
+        self.assertEqual(ws['D9'].border.bottom.style, 'thin')
+        self.assertEqual(ws['D9'].border.left.style, 'thin')
+        self.assertEqual(ws['D9'].border.right.style, 'thin')
+        self.assertEqual(ws['D9'].border.top.style, 'thin')
+
+        self.assertEqual(ws['D10'].value, 2)
+        self.assertEqual(ws['D10'].border.bottom.style, 'thin')
+
+        self.assertEqual(str(ws.page_setup.paperSize), str(ws.PAPERSIZE_A4))
+        self.assertEqual(ws.page_setup.orientation, ws.ORIENTATION_LANDSCAPE)
+        self.assertTrue(ws.sheet_properties.pageSetUpPr.fitToPage)
+        self.assertEqual(ws.page_setup.fitToWidth, 1)
+        self.assertEqual(ws.page_setup.fitToHeight, 0)
+        self.assertEqual(ws['A1'].font.name, 'Noto Sans TC')
+        self.assertEqual(ws['A8'].font.name, 'Noto Sans TC')
+        self.assertEqual(ws['A9'].font.name, 'Noto Sans TC')
+        self.assertEqual(ws.print_title_rows, '$8:$8')
+        self.assertEqual(ws.oddFooter.center.text, '第 &P 頁 / 共 &N 頁')
+
+        # 驗證自動欄寬與 Excel 預設窄邊界
+        self.assertGreater(ws.column_dimensions['A'].width, 30)
+        self.assertGreater(ws.column_dimensions['B'].width, 35)
+        self.assertGreater(ws.column_dimensions['F'].width, 35)
+        self.assertAlmostEqual(ws.page_margins.left, 0.25)
+        self.assertAlmostEqual(ws.page_margins.right, 0.25)
+        self.assertAlmostEqual(ws.page_margins.top, 0.75)
+        self.assertAlmostEqual(ws.page_margins.bottom, 0.75)
+        self.assertAlmostEqual(ws.page_margins.header, 0.3)
+        self.assertAlmostEqual(ws.page_margins.footer, 0.3)
+
+    def test_admin_export_equipment_excel_uses_a4_landscape_fit_to_width(self):
+        long_eq = Equipment.objects.create(
+            name='數位混音機主控台測試長名稱',
+            brand_model='ALLEN&HEATH SQ-5 Digital Mixer',
+            category='音響',
+            status='正常',
+            total_quantity=1,
+            available_qty=1,
+            unit='台',
+        )
+        EquipmentProperty.objects.create(
+            equipment=long_eq,
+            has_property_tag=True,
+            category_no='3100801-01',
+            start_seq='0001',
+            end_seq='0001',
+            summary='社團專用數位音控台及附屬電源線材',
+            brand='ALLEN&HEATH',
+            useful_life='5年',
+            unit='台',
+            qty='1',
+            account_date='113.09.01',
+            purchase_date='113.08.25',
+        )
+
+        response = export_equipment_to_excel(None, None, Equipment.objects.filter(id=long_eq.id))
+        self.assertEqual(response.status_code, 200)
+
+        wb = openpyxl.load_workbook(BytesIO(response.content))
+        ws = wb.active
+
+        self.assertEqual(str(ws.page_setup.paperSize), str(ws.PAPERSIZE_A4))
+        self.assertEqual(ws.page_setup.orientation, ws.ORIENTATION_LANDSCAPE)
+        self.assertTrue(ws.sheet_properties.pageSetUpPr.fitToPage)
+        self.assertEqual(ws.page_setup.fitToWidth, 1)
+        self.assertEqual(ws.page_setup.fitToHeight, 0)
+        self.assertEqual(ws['A1'].font.name, 'Noto Sans TC')
+        self.assertEqual(ws['A2'].font.name, 'Noto Sans TC')
+        self.assertEqual(ws.print_title_rows, '$1:$1')
+        self.assertEqual(ws.oddFooter.center.text, '第 &P 頁 / 共 &N 頁')
+
+        for col_idx in range(1, 14):
+            col_letter = openpyxl.utils.get_column_letter(col_idx)
+            col_width = ws.column_dimensions[col_letter].width
+            self.assertIsNotNone(col_width)
+            self.assertGreaterEqual(col_width, 10)
+
+        # 長名稱、廠牌型號與摘要欄寬應依內容自動撐開
+        self.assertGreater(ws.column_dimensions['A'].width, 20)
+        self.assertGreater(ws.column_dimensions['B'].width, 25)
+        self.assertGreater(ws.column_dimensions['G'].width, 25)
+        self.assertAlmostEqual(ws.page_margins.left, 0.25)
+        self.assertAlmostEqual(ws.page_margins.right, 0.25)
+        self.assertAlmostEqual(ws.page_margins.top, 0.75)
+        self.assertAlmostEqual(ws.page_margins.bottom, 0.75)
+        self.assertAlmostEqual(ws.page_margins.header, 0.3)
+        self.assertAlmostEqual(ws.page_margins.footer, 0.3)
+
+    def test_mobile_scroll_hints_rendered_across_pages(self):
+        for route_name, kwargs in [
+            ('dashboard', None),
+            ('equipment_list', None),
+            ('event_list', None),
+            ('event_manage', {'event_id': self.event.event_id}),
+        ]:
+            url = reverse(route_name, kwargs=kwargs)
+            resp = self.client.get(url)
+            self.assertEqual(resp.status_code, 200)
+            self.assertContains(resp, 'mobile-scroll-hint')
+
+        eq_resp = self.client.get(reverse('equipment_list'))
+        self.assertContains(eq_resp, 'data-scroll-for="eqCatChips"')
+        self.assertContains(eq_resp, 'data-scroll-for="eqStatusChips"')
+
+        ev_resp = self.client.get(self.url)
+        self.assertContains(ev_resp, 'data-scroll-for="evCatFilterChips"')
+
+    def test_manual_page_renders_updated_sections(self):
+        resp = self.client.get(reverse('manual'))
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, '多選批量加入')
+        self.assertContains(resp, '左右分割')
+        self.assertContains(resp, '左右滑動')
+        self.assertContains(resp, 'A4 橫向')

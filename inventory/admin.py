@@ -2,8 +2,10 @@ from django import forms
 # pyrefly: ignore [missing-import]
 from django.contrib import admin
 from .models import Equipment, EquipmentImage, EquipmentProperty, Event  # 💡 記得匯入新的 EquipmentProperty
+import unicodedata
 import openpyxl
-from openpyxl.styles import Font, PatternFill
+from openpyxl.styles import Alignment, Font, PatternFill
+from openpyxl.utils import get_column_letter
 from django.http import HttpResponse
 from django.utils.safestring import mark_safe
 from django.utils.html import escape
@@ -130,6 +132,22 @@ class EquipmentAdminForm(forms.ModelForm):
         category_list = self.cleaned_data.get('category')
         return ','.join(category_list) if category_list else ''
 
+def _excel_display_width(value):
+    """依全形與半形字元估算 Excel 儲存格顯示寬度。"""
+    if value is None:
+        return 0
+    lines = str(value).splitlines() or ['']
+    max_line_width = 0.0
+    for line in lines:
+        line_width = sum(
+            2.2 if unicodedata.east_asian_width(ch) in ('F', 'W') else 1.1
+            for ch in line
+        )
+        if line_width > max_line_width:
+            max_line_width = line_width
+    return max_line_width
+
+
 @admin.action(description="匯出選取的器材為 Excel (含財產標籤)")
 def export_equipment_to_excel(modeladmin, request, queryset):
     # --- 1. 建立 HTTP 檔案下載回應 ---
@@ -140,6 +158,21 @@ def export_equipment_to_excel(modeladmin, request, queryset):
     wb = openpyxl.Workbook()
     ws = wb.active
     ws.title = "器材與財產清冊"
+    ws.page_setup.paperSize = ws.PAPERSIZE_A4
+    ws.page_setup.orientation = ws.ORIENTATION_LANDSCAPE
+    ws.sheet_properties.pageSetUpPr.fitToPage = True
+    ws.page_setup.fitToWidth = 1
+    ws.page_setup.fitToHeight = 0
+    ws.print_title_rows = '1:1'
+    ws.oddFooter.center.text = "第 &P 頁 / 共 &N 頁"
+    ws.oddFooter.center.size = 10
+    ws.oddFooter.center.font = "Noto Sans TC"
+    ws.page_margins.left = 0.25
+    ws.page_margins.right = 0.25
+    ws.page_margins.top = 0.75
+    ws.page_margins.bottom = 0.75
+    ws.page_margins.header = 0.3
+    ws.page_margins.footer = 0.3
 
     # 定義表格的第一行標題
     headers = [
@@ -151,11 +184,13 @@ def export_equipment_to_excel(modeladmin, request, queryset):
     ws.append(headers)
 
     # 美化標題列：粗體與淺灰底色
-    header_font = Font(bold=True)
+    base_font = Font(name="Noto Sans TC")
+    header_font = Font(name="Noto Sans TC", bold=True)
     header_fill = PatternFill(start_color="E0E0E0", end_color="E0E0E0", fill_type="solid")
     for cell in ws[1]:
         cell.font = header_font
         cell.fill = header_fill
+        cell.alignment = Alignment(horizontal="center", vertical="center")
 
     # --- 3. 處理資料與寫入 ---
     # 如果一台機器有多筆清冊紀錄，會分開輸出成多列
@@ -174,6 +209,20 @@ def export_equipment_to_excel(modeladmin, request, queryset):
             # 若無財產標籤資料，則後面留空
             row = [obj.name, obj.brand_model, obj.status, "", "", "", "", "", "", "", "", "", ""]
             ws.append(row)
+
+    for row in ws.iter_rows(min_row=2):
+        for cell in row:
+            cell.font = base_font
+            cell.alignment = Alignment(vertical="center", wrap_text=True)
+
+    # --- 4. 依儲存格內容自動調整欄寬（避免文字被截斷） ---
+    for col_idx in range(1, len(headers) + 1):
+        max_w = max(
+            _excel_display_width(ws.cell(row=row_idx, column=col_idx).value)
+            for row_idx in range(1, ws.max_row + 1)
+        )
+        col_letter = get_column_letter(col_idx)
+        ws.column_dimensions[col_letter].width = round(min(max(max_w + 4, 10), 50), 1)
 
     # 將生成的 Excel 存入 response 中回傳給瀏覽器下載
     wb.save(response)

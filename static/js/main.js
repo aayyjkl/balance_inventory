@@ -90,7 +90,51 @@ document.addEventListener("DOMContentLoaded", function() {
             navEquipment(Number(navEquipmentButton.getAttribute('data-direction')));
         }
     });
+
+    initMobileScrollHints();
 });
+
+function initMobileScrollHints() {
+    const hints = Array.from(document.querySelectorAll('.mobile-scroll-hint'));
+    if (hints.length === 0) return;
+
+    const bindings = [];
+
+    hints.forEach(hint => {
+        const targetId = hint.getAttribute('data-scroll-for');
+        const scroller = targetId ? document.getElementById(targetId) : hint.nextElementSibling;
+        if (!scroller) return;
+
+        const update = () => {
+            const hasOverflow = scroller.clientWidth > 0 && (scroller.scrollWidth > scroller.clientWidth + 2);
+            hint.classList.toggle('is-overflowing', hasOverflow);
+            if (!hasOverflow) {
+                hint.classList.remove('is-scrolled');
+                return;
+            }
+            const hasStarted = scroller.scrollLeft > 8;
+            const atEnd = scroller.scrollLeft + scroller.clientWidth >= scroller.scrollWidth - 4;
+            hint.classList.toggle('is-scrolled', hasStarted || atEnd);
+        };
+
+        scroller.addEventListener('scroll', update, { passive: true });
+        bindings.push({ scroller, update });
+    });
+
+    const refreshAll = () => {
+        bindings.forEach(item => item.update());
+    };
+
+    window.refreshMobileScrollHints = refreshAll;
+    window.addEventListener('resize', refreshAll);
+
+    if (typeof ResizeObserver !== 'undefined') {
+        const ro = new ResizeObserver(refreshAll);
+        bindings.forEach(item => ro.observe(item.scroller));
+    }
+
+    refreshAll();
+}
 
 /* =========================================
    以下為器材總表專屬的 JS 邏輯函式
@@ -113,6 +157,9 @@ function toggleView(viewType) {
         btnGrid.classList.replace('btn-outline-primary', 'btn-primary'); btnGrid.classList.add('active');
         btnList.classList.replace('btn-primary', 'btn-outline-primary'); btnList.classList.remove('active');
         localStorage.setItem('balance_inventory_view', 'grid');
+    }
+    if (typeof window.refreshMobileScrollHints === 'function') {
+        window.refreshMobileScrollHints();
     }
 }
 

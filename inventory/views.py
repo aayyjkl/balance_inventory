@@ -9,8 +9,26 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
 from .models import Equipment, Event, EventEquipment
+import unicodedata
 import openpyxl
-from openpyxl.styles import Font, PatternFill, Alignment
+from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
+from openpyxl.utils import get_column_letter
+
+
+def _excel_display_width(value):
+    """依全形與半形字元估算 Excel 儲存格顯示寬度。"""
+    if value is None:
+        return 0
+    lines = str(value).splitlines() or ['']
+    max_line_width = 0.0
+    for line in lines:
+        line_width = sum(
+            2.2 if unicodedata.east_asian_width(ch) in ('F', 'W') else 1.1
+            for ch in line
+        )
+        if line_width > max_line_width:
+            max_line_width = line_width
+    return max_line_width
 
 
 def _event_wizard_data(post_data):
@@ -215,6 +233,74 @@ def event_manage(request, event_id):
                     equipment.save(update_fields=['available_qty'])
                 else:
                     messages.error(request, f'加入失敗：{equipment.name} 當前可用庫存不足 ‼️')
+
+        elif action == 'batch_add_equipment':
+            raw_ids = request.POST.getlist('equipment_ids')
+            eq_ids = []
+            seen_ids = set()
+            for raw_id in raw_ids:
+                cleaned_id = raw_id.strip()
+                if not cleaned_id:
+                    continue
+                try:
+                    eq_id = int(cleaned_id)
+                except (TypeError, ValueError):
+                    messages.error(request, '加入失敗：器材編號格式不正確。')
+                    return redirect('event_manage', event_id=event.event_id)
+                if eq_id not in seen_ids:
+                    seen_ids.add(eq_id)
+                    eq_ids.append(eq_id)
+
+            if not eq_ids:
+                messages.error(request, '加入失敗：請至少勾選一項器材。')
+                return redirect('event_manage', event_id=event.event_id)
+
+            qty_map = {}
+            for eq_id in eq_ids:
+                try:
+                    qty = int(request.POST.get(f'qty_{eq_id}', 0))
+                except (TypeError, ValueError):
+                    messages.error(request, '加入失敗：部分器材的數量格式不正確。')
+                    return redirect('event_manage', event_id=event.event_id)
+                if qty <= 0:
+                    messages.error(request, '加入失敗：每項勾選器材的攜出數量皆須大於 0。')
+                    return redirect('event_manage', event_id=event.event_id)
+                qty_map[eq_id] = qty
+
+            with transaction.atomic():
+                locked_eqs = {
+                    eq.id: eq
+                    for eq in Equipment.objects.select_for_update()
+                    .filter(id__in=eq_ids)
+                    .order_by('id')
+                }
+                errors = []
+                for eq_id, qty in qty_map.items():
+                    eq = locked_eqs.get(eq_id)
+                    if not eq or eq.status == '維修':
+                        errors.append(f'器材 #{eq_id} 目前不可借出')
+                    elif eq.available_qty < qty:
+                        errors.append(f'{eq.name}（需求 {qty}，僅剩 {eq.available_qty} {eq.unit}）')
+
+                if errors:
+                    messages.error(request, '加入失敗，以下項目庫存不足或不可借出：' + '、'.join(errors))
+                    return redirect('event_manage', event_id=event.event_id)
+
+                for eq_id, qty in qty_map.items():
+                    eq = locked_eqs[eq_id]
+                    record, created = EventEquipment.objects.get_or_create(
+                        event=event,
+                        equipment=eq,
+                        defaults={'checkout_qty': qty, 'checkin_qty': 0, 'remark': ''},
+                    )
+                    if not created:
+                        EventEquipment.objects.filter(id=record.id).update(
+                            checkout_qty=F('checkout_qty') + qty
+                        )
+                    eq.available_qty = eq.available_qty - qty
+                    eq.save(update_fields=['available_qty'])
+
+            messages.success(request, f'✅ 已成功批量加入 {len(qty_map)} 項器材！')
                 
         elif action == 'update_row':
             with transaction.atomic():
@@ -265,8 +351,8 @@ def event_manage(request, event_id):
 
         return redirect('event_manage', event_id=event.event_id)
 
-    records = EventEquipment.objects.filter(event=event)
-    available_equipments = Equipment.objects.filter(available_qty__gt=0).exclude(status='維修')
+    records = EventEquipment.objects.filter(event=event).select_related('equipment')
+    available_equipments = Equipment.objects.filter(available_qty__gt=0).exclude(status='維修').prefetch_related('images')
     return render(request, 'event_manage.html', {
         'event': event, 'records': records, 'available_equipments': available_equipments, 'existing_ids': existing_ids
     })
@@ -276,7 +362,7 @@ def event_manage(request, event_id):
 # ==========================================
 def export_event_excel(request, event_id):
     event = get_object_or_404(Event, event_id=event_id)
-    records = EventEquipment.objects.filter(event=event)
+    records = EventEquipment.objects.filter(event=event).select_related('equipment')
     
     # 設定回應為 Excel 格式
     response = HttpResponse(content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
@@ -292,53 +378,94 @@ def export_event_excel(request, event_id):
     wb = openpyxl.Workbook()
     ws = wb.active
     ws.title = "活動器材清冊"
+    ws.page_setup.paperSize = ws.PAPERSIZE_A4
+    ws.page_setup.orientation = ws.ORIENTATION_LANDSCAPE
+    ws.sheet_properties.pageSetUpPr.fitToPage = True
+    ws.page_setup.fitToWidth = 1
+    ws.page_setup.fitToHeight = 0
+    ws.print_title_rows = '8:8'
+    ws.oddFooter.center.text = "第 &P 頁 / 共 &N 頁"
+    ws.oddFooter.center.size = 10
+    ws.oddFooter.center.font = "Noto Sans TC"
+    ws.page_margins.left = 0.25
+    ws.page_margins.right = 0.25
+    ws.page_margins.top = 0.75
+    ws.page_margins.bottom = 0.75
+    ws.page_margins.header = 0.3
+    ws.page_margins.footer = 0.3
     
     # 1. 寫入活動基本資訊
+    base_font = Font(name="Noto Sans TC")
+    header_font = Font(name="Noto Sans TC", bold=True)
+
     ws.append(['活動單號', event.event_id])
     ws.append(['活動名稱', event.name])
     ws.append(['活動地點', event.location])
     ws.append(['出場日期', str(event.date)])
     ws.append(['預定返場', str(event.return_date)])
     ws.append(['填表人', event.manager])
+    for row_idx in range(1, 7):
+        ws.cell(row=row_idx, column=1).font = base_font
+        ws.cell(row=row_idx, column=2).font = base_font
     ws.append([]) # 空行分隔
     
     # 2. 寫入表格標題列
     headers = ['器材名稱', '廠牌與型號', '攜出數量', '點收返場', '清點狀態', '備註說明']
     ws.append(headers)
     
-    # 3. 美化表格標題列
-    header_font = Font(bold=True)
+    # 3. 美化表格標題列與框線
     header_fill = PatternFill(start_color="E0E0E0", end_color="E0E0E0", fill_type="solid")
+    thin_gray = Side(style='thin', color='BFBFBF')
+    thin_dark = Side(style='thin', color='595959')
+    table_border = Border(left=thin_gray, right=thin_gray, top=thin_gray, bottom=thin_gray)
+    blank_checkin_border = Border(left=thin_gray, right=thin_gray, top=thin_gray, bottom=thin_dark)
+
     for cell in ws[8]:
         cell.font = header_font
         cell.fill = header_fill
-        cell.alignment = Alignment(horizontal="center")
+        cell.alignment = Alignment(horizontal="center", vertical="center")
+        cell.border = table_border
         
-    # 4. 設定合適的欄寬
-    ws.column_dimensions['A'].width = 25  # 器材名稱
-    ws.column_dimensions['B'].width = 30  # 廠牌型號
-    ws.column_dimensions['C'].width = 12  # 攜出數量
-    ws.column_dimensions['D'].width = 12  # 點收返場
-    ws.column_dimensions['E'].width = 12  # 狀態
-    ws.column_dimensions['F'].width = 35  # 備註
-    
-    # 5. 寫入器材資料
+    # 4. 寫入器材資料
     for r in records:
         status = '齊全' if r.checkout_qty <= r.checkin_qty else f'缺少 {r.checkout_qty - r.checkin_qty}'
+        checkin_val = None if r.checkin_qty == 0 else r.checkin_qty
         ws.append([
             r.equipment.name, 
             r.equipment.brand_model, 
             r.checkout_qty, 
-            r.checkin_qty, 
+            checkin_val, 
             status, 
             r.remark or ''
         ])
         
-        # 讓數字與狀態置中對齊
+        # 讓數字與狀態置中對齊，並套用表格框線與字體
         current_row = ws.max_row
-        ws.cell(row=current_row, column=3).alignment = Alignment(horizontal="center")
-        ws.cell(row=current_row, column=4).alignment = Alignment(horizontal="center")
-        ws.cell(row=current_row, column=5).alignment = Alignment(horizontal="center")
+        for col_idx in range(1, 7):
+            cell = ws.cell(row=current_row, column=col_idx)
+            cell.font = base_font
+            cell.border = blank_checkin_border if (col_idx == 4 and r.checkin_qty == 0) else table_border
+            if col_idx in (3, 4, 5):
+                cell.alignment = Alignment(horizontal="center", vertical="center")
+            else:
+                cell.alignment = Alignment(vertical="center", wrap_text=True)
+
+    # 5. 依內容自動調整欄寬（保留合理最小值與手寫備註空間）
+    col_bounds = {
+        1: (12, 50),
+        2: (14, 50),
+        3: (12, 20),
+        4: (12, 20),
+        5: (12, 24),
+        6: (20, 50),
+    }
+    for col_idx, (min_w, max_w) in col_bounds.items():
+        content_w = max(
+            _excel_display_width(ws.cell(row=row_idx, column=col_idx).value)
+            for row_idx in range(1, ws.max_row + 1)
+        )
+        col_letter = get_column_letter(col_idx)
+        ws.column_dimensions[col_letter].width = round(min(max(content_w + 4, min_w), max_w), 1)
 
     wb.save(response)
     return response
