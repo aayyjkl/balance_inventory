@@ -9,6 +9,7 @@ from django.test import TestCase
 from django.urls import reverse
 from .admin import export_equipment_to_excel
 from .models import Equipment, EquipmentProperty, Event, EventEquipment
+from .views import _parse_changelog_markdown
 
 
 class EventManageBatchAndCategoryTests(TestCase):
@@ -469,3 +470,185 @@ class EventManageBatchAndCategoryTests(TestCase):
         self.assertEqual(admin_ws['A2'].value, "'=CMD|' /C calc'!A0")
         self.assertEqual(admin_ws['B2'].value, "'+1+1")
         self.assertNotEqual(admin_ws['A2'].data_type, 'f')
+
+
+class V112FeatureTests(TestCase):
+    def setUp(self):
+        User = get_user_model()
+        self.user = User.objects.create_user(username='officer', password='password123')
+        self.event = Event.objects.create(
+            event_id='115B-P001',
+            name='迎新晚會',
+            location='演藝廳',
+            date=date(2026, 12, 15),
+            return_date=date(2026, 12, 16),
+            manager='器材長',
+        )
+        self.eq_light = Equipment.objects.create(
+            name='LED PAR',
+            brand_model='LP-18',
+            category='燈光,常用',
+            status='正常',
+            total_quantity=8,
+            available_qty=5,
+            unit='盞',
+            remark='附電源線與吊鉤',
+        )
+        self.record = EventEquipment.objects.create(
+            event=self.event,
+            equipment=self.eq_light,
+            checkout_qty=3,
+            checkin_qty=1,
+            remark='燈架另附',
+        )
+        self.event_url = reverse('event_manage', kwargs={'event_id': self.event.event_id})
+
+    def test_unauthenticated_event_manage_renders_readonly_preview_and_modal_data(self):
+        resp = self.client.get(self.event_url)
+        self.assertEqual(resp.status_code, 200)
+        html = resp.content.decode('utf-8')
+
+        self.assertIn('id="readonlyPreviewBanner"', html)
+        self.assertIn('登入以清點／編輯', html)
+        self.assertIn('?next=/events/115B-P001/', html)
+        self.assertIn('LED PAR', html)
+        self.assertIn('燈光', html)
+        self.assertIn('⚠️ 缺 2', html)
+        self.assertIn('id="eventEqDetailModal"', html)
+        self.assertIn('id="event-record-eq-data"', html)
+
+        self.assertNotIn('id="addEqForm"', html)
+        self.assertNotIn('id="btnBatchRemove"', html)
+        self.assertNotIn('value="save_event"', html)
+
+        match = re.search(
+            r'<script id="event-record-eq-data" type="application/json">(.*?)</script>',
+            html,
+            re.DOTALL,
+        )
+        self.assertIsNotNone(match)
+        parsed = json.loads(match.group(1))
+        self.assertEqual(parsed[str(self.eq_light.id)]['name'], 'LED PAR')
+        self.assertEqual(parsed[str(self.eq_light.id)]['remark'], '附電源線與吊鉤')
+
+        empty_event = Event.objects.create(
+            event_id='115B-EMPTY',
+            name='空活動',
+            location='社辦',
+            date=date(2026, 12, 20),
+            return_date=date(2026, 12, 20),
+            manager='幹部',
+        )
+        empty_resp = self.client.get(reverse('event_manage', kwargs={'event_id': empty_event.event_id}))
+        self.assertEqual(empty_resp.status_code, 200)
+        self.assertContains(empty_resp, 'colspan="6"')
+
+    def test_unauthenticated_event_manage_blocks_all_post_mutations(self):
+        for payload in [
+            {'action': 'save_event', 'name': '篡改', 'location': '外地', 'date': '2026-12-15', 'return_date': '2026-12-16', 'manager': '陌生人'},
+            {'action': 'batch_add_equipment', 'equipment_ids': [str(self.eq_light.id)], f'qty_{self.eq_light.id}': '2'},
+            {'action': 'delete_record', 'record_id': str(self.record.id)},
+            {'action': 'batch_delete_records', 'record_ids': [str(self.record.id)]},
+        ]:
+            resp = self.client.post(self.event_url, payload)
+            self.assertEqual(resp.status_code, 302)
+            self.assertIn('/admin/login/', resp['Location'])
+
+        ajax_resp = self.client.post(
+            self.event_url,
+            {
+                'action': 'update_row',
+                'record_id': str(self.record.id),
+                'checkin_qty': '3',
+                'remark': '未登入偷改',
+            },
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+        self.assertEqual(ajax_resp.status_code, 403)
+        self.assertFalse(ajax_resp.json()['ok'])
+
+        self.event.refresh_from_db()
+        self.eq_light.refresh_from_db()
+        self.record.refresh_from_db()
+        self.assertEqual(self.event.name, '迎新晚會')
+        self.assertEqual(self.eq_light.available_qty, 5)
+        self.assertEqual(self.record.checkin_qty, 1)
+        self.assertEqual(self.record.remark, '燈架另附')
+
+    def test_unauthenticated_event_new_still_requires_login(self):
+        resp = self.client.get(reverse('event_new'))
+        self.assertEqual(resp.status_code, 302)
+        self.assertIn('/admin/login/', resp['Location'])
+
+    def test_dashboard_and_event_list_toggle_action_label_by_auth_state(self):
+        for url in [reverse('dashboard'), reverse('event_list')]:
+            anon_resp = self.client.get(url)
+            self.assertEqual(anon_resp.status_code, 200)
+            self.assertContains(anon_resp, '查看器材')
+            self.assertNotContains(anon_resp, '清點/編輯')
+
+        self.client.force_login(self.user)
+        for url in [reverse('dashboard'), reverse('event_list')]:
+            auth_resp = self.client.get(url)
+            self.assertEqual(auth_resp.status_code, 200)
+            self.assertContains(auth_resp, '清點/編輯')
+            self.assertNotContains(auth_resp, '查看器材')
+
+    def test_changelog_page_renders_versions_from_markdown(self):
+        resp = self.client.get(reverse('changelog'))
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, '系統版本更新日誌')
+        self.assertContains(resp, 'v1.1.2')
+        self.assertContains(resp, '最新版本')
+        self.assertContains(resp, 'v1.1.1')
+        self.assertContains(resp, 'v1.1.0')
+        self.assertContains(resp, 'v1.0.0')
+
+    def test_changelog_markdown_parser_and_template_escape_xss(self):
+        xss_md = (
+            "系統說明\n\n"
+            "## [v9.9.9] - 2026-12-31\n\n"
+            "### 新增功能\n"
+            "- **<img src=x onerror=alert(1)>**：測試 `<script>alert('xss')</script>` 與 **安全文字**\n"
+        )
+        parsed = _parse_changelog_markdown(xss_md)
+        self.assertEqual(len(parsed['releases']), 1)
+        release = parsed['releases'][0]
+        self.assertEqual(release['version'], 'v9.9.9')
+        self.assertTrue(release['is_latest'])
+
+        from django.template.loader import render_to_string
+        rendered = render_to_string('changelog.html', parsed)
+        self.assertNotIn('<script>alert', rendered)
+        self.assertNotIn('<img src=x', rendered)
+        self.assertIn('&lt;script&gt;alert', rendered)
+        self.assertIn('&lt;img src=x onerror=alert(1)&gt;', rendered)
+
+    def test_navbar_hamburger_and_changelog_dual_entry_links(self):
+        resp = self.client.get(reverse('dashboard'))
+        self.assertEqual(resp.status_code, 200)
+        html = resp.content.decode('utf-8')
+        self.assertIn('id="primaryNavTrack"', html)
+        self.assertIn('id="navOverflowToggler"', html)
+        self.assertIn('id="mainNavbarCollapse"', html)
+        self.assertIn('data-nav-item="equipment"', html)
+        self.assertIn('data-overflow-item="changelog"', html)
+        self.assertIn('版本v1.1.2', html)
+        changelog_url = reverse('changelog')
+        self.assertGreaterEqual(html.count(f'href="{changelog_url}"'), 2)
+
+    def test_event_manage_split_preview_has_flush_media_and_scrollable_remark(self):
+        self.client.force_login(self.user)
+        resp = self.client.get(self.event_url)
+        self.assertEqual(resp.status_code, 200)
+        html = resp.content.decode('utf-8')
+        self.assertIn('eq-picker-preview-header', html)
+        self.assertIn('eq-picker-preview-media', html)
+        self.assertIn('eq-picker-preview-remark', html)
+        self.assertIn('js-open-event-eq-modal', html)
+
+        workspace_idx = html.index('id="eqPickerWorkspace"')
+        preview_idx = html.index('id="equipmentPreview"')
+        batch_btn_idx = html.index('id="btnBatchAdd"')
+        self.assertLess(workspace_idx, preview_idx)
+        self.assertLess(preview_idx, batch_btn_idx)

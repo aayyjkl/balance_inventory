@@ -1,0 +1,71 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}更新日誌{% endblock %}
+
+{% block content %}
+<div class="fade-in-section">
+    <div class="row mb-4">
+        <div class="col-12 text-center">
+            <h2 class="fw-bold text-dark page-hero-title"><i class="bi bi-clock-history me-1"></i>系統版本更新日誌</h2>
+            <p class="text-muted mb-0">{{ intro|default:"記錄系統各版本的功能新增與體驗優化歷程。" }}</p>
+        </div>
+    </div>
+
+    <div class="row justify-content-center">
+        <div class="col-lg-10">
+            {% for release in releases %}
+            <div class="card border-0 shadow-sm mb-4 rounded-3 overflow-hidden changelog-card">
+                <div class="card-header bg-white border-bottom py-3 px-4 d-flex flex-wrap justify-content-between align-items-center gap-2 changelog-card-header">
+                    <div class="d-flex flex-wrap align-items-center gap-2">
+                        <span class="badge {% if release.is_latest %}bg-primary{% else %}bg-secondary{% endif %} fs-6 px-3 py-2">{{ release.version }}</span>
+                        {% if release.is_latest %}
+                        <span class="badge bg-success text-white">最新版本</span>
+                        {% endif %}
+                        {% if release.tag %}
+                        <span class="badge bg-light text-secondary border">Tag: {{ release.tag }}</span>
+                        {% endif %}
+                    </div>
+                    <span class="text-muted small fw-semibold">
+                        <i class="bi bi-calendar3 me-1"></i>{{ release.date }}
+                    </span>
+                </div>
+                <div class="card-body bg-white p-4">
+                    {% for section in release.sections %}
+                    <div class="{% if not forloop.last %}mb-4{% endif %}">
+                        {% if section.title != '版本更新重點' or release.sections|length > 1 %}
+                        <h5 class="fw-bold mb-3 d-flex align-items-center gap-2">
+                            <span class="badge {{ section.badge_class }} px-2 py-1">
+                                <i class="bi {{ section.icon }} me-1"></i>{{ section.title }}
+                            </span>
+                        </h5>
+                        {% endif %}
+                        <ul class="changelog-list mb-0">
+                            {% for item in section.items %}
+                            <li class="mb-2">
+                                {% if item.lead %}<strong>{{ item.lead }}：</strong>{% endif %}{% for seg in item.segments %}{% if seg.type == 'bold' %}<strong>{{ seg.value }}</strong>{% elif seg.type == 'code' %}<code class="changelog-code">{{ seg.value }}</code>{% else %}{{ seg.value }}{% endif %}{% endfor %}
+                                {% if item.children %}
+                                <ul class="changelog-sublist mt-1 mb-1">
+                                    {% for child in item.children %}
+                                    <li class="mb-1">
+                                        {% if child.lead %}<strong>{{ child.lead }}：</strong>{% endif %}{% for seg in child.segments %}{% if seg.type == 'bold' %}<strong>{{ seg.value }}</strong>{% elif seg.type == 'code' %}<code class="changelog-code">{{ seg.value }}</code>{% else %}{{ seg.value }}{% endif %}{% endfor %}
+                                    </li>
+                                    {% endfor %}
+                                </ul>
+                                {% endif %}
+                            </li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+            {% empty %}
+            <div class="alert alert-secondary text-center py-4 shadow-sm">
+                目前尚無更新日誌紀錄。
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% endblock %}

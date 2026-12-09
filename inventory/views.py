@@ -1,15 +1,18 @@
 import csv
-from django.http import HttpResponse, JsonResponse
-from django.utils.http import content_disposition_header
-from django.utils.dateparse import parse_date
-from django.shortcuts import render, get_object_or_404, redirect
-from django.db.models import Sum, F
-from django.db.models.functions import Greatest
+import re
+import unicodedata
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.contrib.auth.views import redirect_to_login
 from django.db import transaction
+from django.db.models import Sum, F
+from django.db.models.functions import Greatest
+from django.http import HttpResponse, JsonResponse
+from django.shortcuts import render, get_object_or_404, redirect
+from django.utils.dateparse import parse_date
+from django.utils.http import content_disposition_header
 from .models import Equipment, Event, EventEquipment
-import unicodedata
 import openpyxl
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 from openpyxl.utils import get_column_letter
@@ -212,13 +215,16 @@ def event_new(request):
     return render(request, 'event_manage.html', {'existing_ids': existing_ids})
 
 # ==========================================
-# 4. 活動進出場管理
+# 4. 活動進出場管理（未登入為唯讀預覽，登入後可清點編輯）
 # ==========================================
-@login_required
 def event_manage(request, event_id):
     event = get_object_or_404(Event, event_id=event_id)
-    existing_ids = list(Event.objects.exclude(event_id=event_id).values_list('event_id', flat=True))
     if request.method == 'POST':
+        if not request.user.is_authenticated:
+            if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+                return JsonResponse({'ok': False, 'error': 'authentication_required'}, status=403)
+            return redirect_to_login(request.get_full_path())
+
         action = request.POST.get('action')
         if action == 'save_event':
             form_data = _event_wizard_data(request.POST)
@@ -400,10 +406,44 @@ def event_manage(request, event_id):
 
         return redirect('event_manage', event_id=event.event_id)
 
-    records = EventEquipment.objects.filter(event=event).select_related('equipment')
-    available_equipments = Equipment.objects.filter(available_qty__gt=0).exclude(status='維修').prefetch_related('images')
+    records = list(
+        EventEquipment.objects.filter(event=event)
+        .select_related('equipment')
+        .prefetch_related('equipment__images')
+    )
+    record_equipment_data = {}
+    for r in records:
+        r.missing_qty = max(r.checkout_qty - r.checkin_qty, 0)
+        eq = r.equipment
+        eq_key = str(eq.id)
+        if eq_key not in record_equipment_data:
+            record_equipment_data[eq_key] = {
+                'id': eq_key,
+                'name': eq.name,
+                'brand_model': eq.brand_model,
+                'status': eq.status,
+                'unit': eq.unit,
+                'remark': eq.remark or '',
+                'categories': eq.category_list,
+                'images': [img.image.url for img in eq.images.all()],
+            }
+
+    if request.user.is_authenticated:
+        is_readonly_preview = False
+        existing_ids = list(Event.objects.exclude(event_id=event_id).values_list('event_id', flat=True))
+        available_equipments = Equipment.objects.filter(available_qty__gt=0).exclude(status='維修').prefetch_related('images')
+    else:
+        is_readonly_preview = True
+        existing_ids = []
+        available_equipments = []
+
     return render(request, 'event_manage.html', {
-        'event': event, 'records': records, 'available_equipments': available_equipments, 'existing_ids': existing_ids
+        'event': event,
+        'records': records,
+        'available_equipments': available_equipments,
+        'existing_ids': existing_ids,
+        'is_readonly_preview': is_readonly_preview,
+        'record_equipment_data': record_equipment_data,
     })
 
 # ==========================================
@@ -535,7 +575,148 @@ def event_list(request):
     })
 
 # ==========================================
-# 6. 系統操作說明書
+# 6. 系統操作說明書與更新日誌
 # ==========================================
+_INLINE_MD_PATTERN = re.compile(r'(\*\*[^*]+\*\*|`[^`]+`)')
+_MD_LINK_PATTERN = re.compile(r'\[([^\]]+)\]\([^)]+\)')
+_VERSION_HEADER_PATTERN = re.compile(
+    r'^##\s+\[([^\]]+)\]\s*-\s*([^\(\n]+?)(?:\s*\(Tag:\s*`?([^`\)]+)`?\))?\s*$'
+)
+_SECTION_HEADER_PATTERN = re.compile(r'^###\s+(.+)$')
+_SUB_BULLET_PATTERN = re.compile(r'^\s{2,}-\s+(.+)$')
+_TOP_BULLET_PATTERN = re.compile(r'^-\s+(.+)$')
+_LEAD_BOLD_PATTERN = re.compile(r'^\*\*([^*]+)\*\*[：:]\s*(.*)$')
+
+
+def _tokenize_changelog_inline(text):
+    """將行內粗體與行內標記拆解為結構化安全片段，避免使用 raw HTML。"""
+    cleaned = _MD_LINK_PATTERN.sub(r'\1', text)
+    segments = []
+    for part in _INLINE_MD_PATTERN.split(cleaned):
+        if not part:
+            continue
+        if part.startswith('**') and part.endswith('**') and len(part) > 4:
+            segments.append({'type': 'bold', 'value': part[2:-2]})
+        elif part.startswith('`') and part.endswith('`') and len(part) > 2:
+            segments.append({'type': 'code', 'value': part[1:-1]})
+        else:
+            segments.append({'type': 'text', 'value': part})
+    return segments
+
+
+def _parse_changelog_item(raw_text):
+    """解析單條更新日誌項目，抽離前置粗體標題與行內片段。"""
+    cleaned = _MD_LINK_PATTERN.sub(r'\1', raw_text.strip())
+    lead_match = _LEAD_BOLD_PATTERN.match(cleaned)
+    if lead_match:
+        return {
+            'lead': lead_match.group(1).strip(),
+            'segments': _tokenize_changelog_inline(lead_match.group(2).strip()),
+            'children': [],
+        }
+    return {
+        'lead': '',
+        'segments': _tokenize_changelog_inline(cleaned),
+        'children': [],
+    }
+
+
+def _section_meta(title):
+    """依據小節標題回傳對應圖示與徽章樣式。"""
+    if '新增' in title or 'Added' in title:
+        return 'bi-stars', 'bg-success text-white'
+    if '介面' in title or '體驗' in title or 'Changed' in title:
+        return 'bi-layout-text-window-reverse', 'bg-primary text-white'
+    if '報表' in title or '列印' in title or 'Excel' in title:
+        return 'bi-file-earmark-spreadsheet-fill', 'bg-info text-dark'
+    if '安全' in title or 'Security' in title:
+        return 'bi-shield-lock-fill', 'bg-warning text-dark'
+    if '效能' in title or '測試' in title or '修復' in title or 'Fixed' in title:
+        return 'bi-wrench-adjustable-circle-fill', 'bg-secondary text-white'
+    return 'bi-check2-circle', 'bg-secondary text-white'
+
+
+def _parse_changelog_markdown(md_text):
+    """將 CHANGELOG.md 安全解析為版本卡片與分類清單結構。"""
+    intro_lines = []
+    releases = []
+    current_release = None
+    current_section = None
+    last_top_item = None
+
+    for raw_line in (md_text or '').splitlines():
+        stripped = raw_line.strip()
+        if not stripped or stripped == '---':
+            continue
+
+        ver_match = _VERSION_HEADER_PATTERN.match(stripped)
+        if ver_match:
+            current_release = {
+                'version': ver_match.group(1).strip(),
+                'date': ver_match.group(2).strip(),
+                'tag': (ver_match.group(3) or '').strip(),
+                'is_latest': len(releases) == 0,
+                'sections': [],
+            }
+            releases.append(current_release)
+            current_section = None
+            last_top_item = None
+            continue
+
+        if current_release is None:
+            if not stripped.startswith('#'):
+                intro_lines.append(_MD_LINK_PATTERN.sub(r'\1', stripped))
+            continue
+
+        sec_match = _SECTION_HEADER_PATTERN.match(stripped)
+        if sec_match:
+            sec_title = sec_match.group(1).strip()
+            icon, badge_class = _section_meta(sec_title)
+            current_section = {
+                'title': sec_title,
+                'icon': icon,
+                'badge_class': badge_class,
+                'items': [],
+            }
+            current_release['sections'].append(current_section)
+            last_top_item = None
+            continue
+
+        sub_match = _SUB_BULLET_PATTERN.match(raw_line)
+        if sub_match and last_top_item is not None:
+            last_top_item['children'].append(_parse_changelog_item(sub_match.group(1)))
+            continue
+
+        top_match = _TOP_BULLET_PATTERN.match(stripped)
+        if top_match:
+            if current_section is None:
+                icon, badge_class = _section_meta('版本更新重點')
+                current_section = {
+                    'title': '版本更新重點',
+                    'icon': icon,
+                    'badge_class': badge_class,
+                    'items': [],
+                }
+                current_release['sections'].append(current_section)
+            item = _parse_changelog_item(top_match.group(1))
+            current_section['items'].append(item)
+            last_top_item = item
+
+    return {
+        'intro': ' '.join(intro_lines),
+        'releases': releases,
+    }
+
+
 def manual_view(request):
     return render(request, 'manual.html')
+
+
+def changelog_view(request):
+    changelog_path = settings.BASE_DIR / 'CHANGELOG.md'
+    md_text = changelog_path.read_text(encoding='utf-8') if changelog_path.is_file() else ''
+    parsed = _parse_changelog_markdown(md_text)
+    return render(request, 'changelog.html', {
+        'intro': parsed['intro'],
+        'releases': parsed['releases'],
+    })

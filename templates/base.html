@@ -27,41 +27,77 @@
 </head>
 <body class="d-flex flex-column min-vh-100">
     
-    <nav class="navbar navbar-expand-lg navbar-dark bg-dark mb-4 shadow-sm">
-         <div class="container-layout d-flex flex-column flex-lg-row align-items-start align-items-lg-center w-100">
-             <a class="navbar-brand fw-bold mb-2 mb-lg-0" href="{% url 'dashboard' %}">🔊 Balance音響控制社 器材管理系統</a>
-             
-            <!-- 選單區塊：在右側補上主題切換選單 -->
-            <div class="navbar-nav ms-0 ms-lg-auto flex-column flex-lg-row gap-2 gap-lg-3 w-100 w-lg-auto align-items-lg-center">
-                <a class="nav-link" href="{% url 'equipment_list' %}">器材總表</a>
-                <a class="nav-link" href="{% url 'event_list' %}">活動進出場管理</a>
-                
-                <!-- 💡 補上：操作說明書 的連結 -->
-                <a class="nav-link" href="{% url 'manual' %}"><i class="bi bi-book text-warning"></i> 操作說明</a>
-                
-                <!-- 💡 補上：主題模式切換 下拉選單 -->
-                <div class="dropdown mt-2 mt-lg-0">
-                    <button class="btn btn-sm btn-outline-light dropdown-toggle d-flex align-items-center gap-2" id="themeDropdown" type="button" data-bs-toggle="dropdown" aria-expanded="false">
-                        <i class="bi bi-circle-half" id="theme-icon-active"></i>
-                        <span id="theme-text-active">自動模式</span>
+    <nav class="navbar navbar-dark bg-dark mb-4 shadow-sm site-navbar">
+        <div class="container-layout site-navbar-inner">
+            <div class="site-navbar-toprow">
+                <a class="navbar-brand fw-bold m-0 site-navbar-brand" href="{% url 'dashboard' %}">
+                    <span class="brand-main">🔊 Balance音響控制社</span>
+                    <span class="brand-sub">器材管理系統</span>
+                </a>
+
+                <div class="site-navbar-bar d-flex align-items-center" id="siteNavbarBar">
+                    <div class="navbar-nav flex-row site-navbar-track d-flex align-items-center" id="primaryNavTrack">
+                        <a class="nav-link site-nav-item {% if request.resolver_match.url_name == 'equipment_list' %}active{% endif %}" data-nav-item="equipment" href="{% url 'equipment_list' %}">器材總表</a>
+                        <a class="nav-link site-nav-item {% if request.resolver_match.url_name == 'event_list' or request.resolver_match.url_name == 'event_manage' or request.resolver_match.url_name == 'event_new' %}active{% endif %}" data-nav-item="events" href="{% url 'event_list' %}">活動進出場管理</a>
+                        <a class="nav-link site-nav-item {% if request.resolver_match.url_name == 'manual' %}active{% endif %}" data-nav-item="manual" href="{% url 'manual' %}"><i class="bi bi-book text-warning me-1"></i>操作說明</a>
+                        <a class="nav-link site-nav-item {% if request.resolver_match.url_name == 'changelog' %}active{% endif %}" data-nav-item="changelog" href="{% url 'changelog' %}"><i class="bi bi-clock-history text-info me-1"></i>更新日誌</a>
+
+                        <div class="dropdown site-nav-item" data-nav-item="theme">
+                            <button class="btn btn-sm btn-outline-light dropdown-toggle d-flex align-items-center gap-2" id="themeDropdown" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                                <i class="bi bi-circle-half" id="theme-icon-active"></i>
+                                <span id="theme-text-active">自動模式</span>
+                            </button>
+                            <ul class="dropdown-menu dropdown-menu-end shadow" aria-labelledby="themeDropdown">
+                                <li>
+                                    <button type="button" class="dropdown-item d-flex align-items-center gap-2" data-bs-theme-value="auto">
+                                        <i class="bi bi-circle-half opacity-75"></i> 自動 (系統)
+                                    </button>
+                                </li>
+                                <li>
+                                    <button type="button" class="dropdown-item d-flex align-items-center gap-2" data-bs-theme-value="light">
+                                        <i class="bi bi-sun-fill opacity-75"></i> 淺色模式
+                                    </button>
+                                </li>
+                                <li>
+                                    <button type="button" class="dropdown-item d-flex align-items-center gap-2" data-bs-theme-value="dark">
+                                        <i class="bi bi-moon-stars-fill opacity-75"></i> 深色模式
+                                    </button>
+                                </li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <button class="navbar-toggler site-navbar-toggler ms-auto d-none" id="navOverflowToggler"
+                            type="button" data-bs-toggle="collapse" data-bs-target="#mainNavbarCollapse"
+                            aria-controls="mainNavbarCollapse" aria-expanded="false" aria-label="展開更多導覽項目">
+                        <span class="navbar-toggler-icon"></span>
                     </button>
-                    <ul class="dropdown-menu dropdown-menu-end shadow" aria-labelledby="themeDropdown">
-                        <li>
-                            <button type="button" class="dropdown-item d-flex align-items-center gap-2" data-bs-theme-value="auto">
-                                <i class="bi bi-circle-half opacity-75"></i> 自動 (系統)
+                </div>
+            </div>
+
+            <div class="collapse site-navbar-drawer w-100" id="mainNavbarCollapse">
+                <div class="navbar-nav site-navbar-drawer-list d-flex flex-column pt-2 mt-2">
+                    <a class="nav-link d-none {% if request.resolver_match.url_name == 'equipment_list' %}active{% endif %}" data-overflow-item="equipment" href="{% url 'equipment_list' %}">器材總表</a>
+                    <a class="nav-link d-none {% if request.resolver_match.url_name == 'event_list' or request.resolver_match.url_name == 'event_manage' or request.resolver_match.url_name == 'event_new' %}active{% endif %}" data-overflow-item="events" href="{% url 'event_list' %}">活動進出場管理</a>
+                    <a class="nav-link d-none {% if request.resolver_match.url_name == 'manual' %}active{% endif %}" data-overflow-item="manual" href="{% url 'manual' %}"><i class="bi bi-book text-warning me-1"></i>操作說明</a>
+                    <a class="nav-link d-none {% if request.resolver_match.url_name == 'changelog' %}active{% endif %}" data-overflow-item="changelog" href="{% url 'changelog' %}"><i class="bi bi-clock-history text-info me-1"></i>更新日誌</a>
+
+                    <div class="site-drawer-theme d-none py-2" data-overflow-item="theme">
+                        <div class="small text-white-50 fw-bold mb-2">
+                            <i class="bi bi-palette2 me-1"></i>主題模式
+                        </div>
+                        <div class="d-flex gap-2">
+                            <button type="button" class="btn btn-sm btn-outline-light flex-fill js-drawer-theme-btn" data-bs-theme-value="auto">
+                                <i class="bi bi-circle-half me-1"></i>自動
                             </button>
-                        </li>
-                        <li>
-                            <button type="button" class="dropdown-item d-flex align-items-center gap-2" data-bs-theme-value="light">
-                                <i class="bi bi-sun-fill opacity-75"></i> 淺色模式
+                            <button type="button" class="btn btn-sm btn-outline-light flex-fill js-drawer-theme-btn" data-bs-theme-value="light">
+                                <i class="bi bi-sun-fill me-1"></i>淺色
                             </button>
-                        </li>
-                        <li>
-                            <button type="button" class="dropdown-item d-flex align-items-center gap-2" data-bs-theme-value="dark">
-                                <i class="bi bi-moon-stars-fill opacity-75"></i> 深色模式
+                            <button type="button" class="btn btn-sm btn-outline-light flex-fill js-drawer-theme-btn" data-bs-theme-value="dark">
+                                <i class="bi bi-moon-stars-fill me-1"></i>深色
                             </button>
-                        </li>
-                    </ul>
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>
@@ -75,8 +111,8 @@
     <footer class="text-center py-4 mt-auto border-top site-footer-soft">
         <div class="container small">
             <p class="mb-1 fw-bold opacity-75">© 2026 Balance音響控制社 All rights reserved.</p>
-            <p class="mb-0 opacity-50">System Designed by Balance 21st Activity Director & Powered with Google Gemini</p>
-            <p class="mb-0 opacity-50">版本v1.1.1</p>
+            <p class="mb-0 opacity-50">System Designed by Balance 21st Activity Director 與Google Antigravity協作</p>
+            <p class="mb-0"><a href="{% url 'changelog' %}" class="footer-version-link">版本v1.1.2</a></p>
         </div>
     </footer>
 

@@ -3,17 +3,59 @@
 {% block title %}活動進出場管理{% endblock %}
 
 {% block content %}
+{% if is_readonly_preview %}
+<div class="alert alert-info border-0 shadow-sm d-flex flex-column flex-sm-row justify-content-between align-items-start align-items-sm-center gap-2 mb-4" id="readonlyPreviewBanner">
+    <div class="small fw-semibold">
+        <i class="bi bi-eye-fill me-1"></i>目前為免登入預覽模式，可直接檢視本場活動器材清單、照片與清點狀態；如需新增器材或返場點收，請先登入管理帳號。
+    </div>
+    <a href="{% url 'admin:login' %}?next={{ request.path|urlencode }}" class="btn btn-primary btn-sm fw-bold shadow-sm text-nowrap flex-shrink-0">
+        <i class="bi bi-box-arrow-in-right me-1"></i>登入以清點／編輯
+    </a>
+</div>
+{% endif %}
+
 <div class="row">
     <div class="col-lg-4 mb-4">
         <div class="card shadow-sm border-0">
-            <div class="card-header bg-dark text-white fw-bold">
+            <div class="card-header bg-dark text-white fw-bold d-flex justify-content-between align-items-center">
                 <span>活動基本資訊</span>
+                {% if is_readonly_preview %}
+                <span class="badge bg-secondary text-white">唯讀預覽</span>
+                {% endif %}
             </div>
             <div class="card-body bg-white">
                 <a href="{% url 'dashboard' %}" class="btn btn-outline-secondary w-100 mb-3 fw-bold">
                     <i class="bi bi-arrow-left me-1"></i> 返回儀表板
                 </a>
 
+                {% if is_readonly_preview %}
+                <dl class="row mb-3 small event-readonly-meta">
+                    <dt class="col-4 text-muted">活動編號</dt>
+                    <dd class="col-8 fw-bold text-primary">{{ event.event_id }}</dd>
+
+                    <dt class="col-4 text-muted">活動名稱</dt>
+                    <dd class="col-8 fw-bold text-dark">{{ event.name }}</dd>
+
+                    <dt class="col-4 text-muted">活動地點</dt>
+                    <dd class="col-8 text-dark"><i class="bi bi-geo-alt-fill text-secondary me-1"></i>{{ event.location }}</dd>
+
+                    <dt class="col-4 text-muted">出場日期</dt>
+                    <dd class="col-8 text-dark">{{ event.date|date:'Y-m-d' }}</dd>
+
+                    <dt class="col-4 text-muted">返場日期</dt>
+                    <dd class="col-8 text-dark">{{ event.return_date|date:'Y-m-d' }}</dd>
+
+                    <dt class="col-4 text-muted mb-0">填表人</dt>
+                    <dd class="col-8 mb-0"><span class="badge bg-secondary text-white">{{ event.manager }}</span></dd>
+                </dl>
+
+                <a href="{% url 'export_event_excel' event.event_id %}" class="btn btn-outline-success w-100 fw-bold">
+                    <i class="bi bi-file-earmark-excel-fill"></i> 輸出列印清冊 (Excel)
+                </a>
+                <a href="{% url 'admin:login' %}?next={{ request.path|urlencode }}" class="btn btn-primary w-100 mt-2 fw-bold shadow-sm">
+                    <i class="bi bi-box-arrow-in-right me-1"></i>登入以清點／編輯
+                </a>
+                {% else %}
                 <form method="POST" id="eventForm">
                     {% csrf_token %}
                     {% if event %}
@@ -73,12 +115,84 @@
                     </a>
                     {% endif %}
                 </form>
+                {% endif %}
             </div>
         </div>
     </div>
     
     <div class="col-lg-8">
         {% if event %}
+        {% if is_readonly_preview %}
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2 px-2">
+            <div class="d-flex align-items-center gap-2">
+                <span class="fw-bold text-dark fs-5"><i class="bi bi-card-checklist"></i> 活動器材清單</span>
+                <span class="badge bg-primary text-white">共 {{ records|length }} 項</span>
+            </div>
+            <span class="small text-muted">點擊「照片/備註」可預覽器材照片與說明</span>
+        </div>
+
+        <div class="mobile-scroll-hint mb-1 px-2" aria-hidden="true">
+            <i class="bi bi-arrow-left-right me-1"></i>表格可左右滑動查看完整器材明細
+        </div>
+        <div class="table-responsive bg-white shadow-sm rounded border">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-dark text-nowrap">
+                    <tr>
+                        <th class="minw-180">器材統稱 / 型號</th>
+                        <th class="minw-110">分類</th>
+                        <th class="minw-70">攜出</th>
+                        <th class="minw-90">點收返場</th>
+                        <th class="minw-200">備註</th>
+                        <th class="minw-90">狀態</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for record in records %}
+                    <tr>
+                        <td>
+                            <span class="fw-bold text-dark d-block">{{ record.equipment.name }}</span>
+                            {% if record.equipment.brand_model %}
+                            <span class="small text-muted d-block">{{ record.equipment.brand_model }}</span>
+                            {% endif %}
+                            <button type="button" class="btn btn-sm btn-outline-secondary mt-1 js-open-event-eq-modal" data-eq-id="{{ record.equipment.id }}">
+                                <i class="bi bi-eye me-1"></i>照片/備註
+                            </button>
+                        </td>
+                        <td>
+                            <div class="d-flex flex-wrap gap-1">
+                                {% for cat in record.equipment.category_list %}
+                                    {% if cat == '燈光' %}
+                                    <span class="badge bg-warning text-dark">{{ cat }}</span>
+                                    {% elif cat == '音響' %}
+                                    <span class="badge bg-info text-dark">{{ cat }}</span>
+                                    {% elif cat == '常用' %}
+                                    <span class="badge bg-success text-white">{{ cat }}</span>
+                                    {% else %}
+                                    <span class="badge bg-secondary text-white">{{ cat }}</span>
+                                    {% endif %}
+                                {% empty %}
+                                    <span class="badge bg-secondary text-white">未分類</span>
+                                {% endfor %}
+                            </div>
+                        </td>
+                        <td class="fs-5">{{ record.checkout_qty }} <span class="small text-muted">{{ record.equipment.unit }}</span></td>
+                        <td class="fs-5">{{ record.checkin_qty }} <span class="small text-muted">{{ record.equipment.unit }}</span></td>
+                        <td><span class="text-break">{{ record.remark|default:"—" }}</span></td>
+                        <td class="status-cell">
+                            {% if record.checkout_qty <= record.checkin_qty %}
+                            <span class="badge bg-success shadow-sm">✅ 齊全</span>
+                            {% else %}
+                            <span class="badge bg-danger shadow-sm">⚠️ 缺 {{ record.missing_qty }}</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="6" class="text-center py-4 text-muted">清單內尚未加入任何器材</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
         <div class="card shadow-sm border-0 mb-4">
             <div class="card-header bg-success text-white fw-bold d-flex justify-content-between align-items-center">
                 <span>➕ 新增出場器材</span>
@@ -199,22 +313,23 @@
                             </div>
                         </div>
 
-                        <div id="equipmentPreview" class="eq-picker-preview p-3 bg-light border border-secondary-subtle shadow-sm rounded-3 d-none">
-                            <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
-                                <div class="min-w-0">
-                                    <div id="previewName" class="fw-bold text-dark fs-6"></div>
-                                    <div id="previewBrand" class="small text-muted"></div>
+                        <div id="equipmentPreview" class="eq-picker-preview p-0 bg-light border border-secondary-subtle shadow-sm rounded-3 overflow-hidden d-none">
+                            <div class="eq-picker-preview-header px-3 pt-3 pb-2 border-bottom">
+                                <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                                    <div class="min-w-0">
+                                        <div id="previewName" class="fw-bold text-dark fs-6"></div>
+                                        <div id="previewBrand" class="small text-muted"></div>
+                                    </div>
+                                    <button type="button" id="btnClosePreview" class="btn-close flex-shrink-0" aria-label="關閉預覽" title="關閉預覽"></button>
                                 </div>
-                                <button type="button" id="btnClosePreview" class="btn-close flex-shrink-0" aria-label="關閉預覽" title="關閉預覽"></button>
+                                <div id="previewBadgeContainer" class="d-flex flex-wrap align-items-center gap-1"></div>
                             </div>
-                            <div id="previewBadgeContainer" class="d-flex flex-wrap align-items-center gap-1 mb-2"></div>
-                            <div id="previewImgContainer" class="preview-img-container mb-2 d-none">
+                            <div id="previewImgContainer" class="preview-img-container eq-picker-preview-media border-bottom d-none">
                                 <img id="previewImg" src="" class="preview-img" alt="器材預覽照片">
                             </div>
-                            <div class="text-secondary small">
-                                <hr class="mt-1 mb-2">
-                                <div class="mb-1"><i class="bi bi-chat-left-dots-fill text-muted me-1"></i> 備註：</div>
-                                <div id="previewRemark" class="mt-1 text-dark preview-remark">無備註說明資訊。</div>
+                            <div class="eq-picker-preview-body px-3 py-2 text-secondary small">
+                                <div class="mb-1 fw-bold eq-picker-remark-label"><i class="bi bi-chat-left-dots-fill text-muted me-1"></i> 備註：</div>
+                                <div id="previewRemark" class="text-dark preview-remark eq-picker-preview-remark">無備註說明資訊。</div>
                             </div>
                         </div>
                     </div>
@@ -276,7 +391,10 @@
                         </td>
                         <td>
                             <span class="fw-bold text-dark d-block">{{ record.equipment.name }}</span>
-                            <span class="small text-muted">{{ record.equipment.brand_model }}</span>
+                            <span class="small text-muted d-block">{{ record.equipment.brand_model }}</span>
+                            <button type="button" class="btn btn-sm btn-outline-secondary mt-1 js-open-event-eq-modal" data-eq-id="{{ record.equipment.id }}">
+                                <i class="bi bi-eye me-1"></i>照片/備註
+                            </button>
                         </td>
                         <td>
                             <div class="d-flex flex-wrap gap-1">
@@ -329,11 +447,56 @@
                 </tbody>
             </table>
         </div>
+        {% endif %}
         {% else %}
         <div class="alert alert-warning border-0 shadow-sm fs-5">請先填寫活動資訊並按下「儲存設定」才可新增器材</div>
         {% endif %}
     </div>
 </div>
+
+{% if event %}
+<div class="modal fade" id="eventEqDetailModal" tabindex="-1" aria-labelledby="eventEqModalName" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content overflow-hidden border-0 shadow card-rounded-12">
+            <div class="modal-header bg-white border-bottom py-3 pe-5 position-relative">
+                <div class="min-w-0">
+                    <h5 class="modal-title fw-bold text-dark mb-0" id="eventEqModalName">器材名稱</h5>
+                    <div class="small text-muted" id="eventEqModalBrand"></div>
+                </div>
+                <button type="button" class="btn-close position-absolute top-0 end-0 m-3" data-bs-dismiss="modal" aria-label="關閉"></button>
+            </div>
+            <div class="modal-body p-0 bg-white">
+                <div class="aspect-4-3 bg-light border-bottom position-relative event-eq-modal-media">
+                    <div id="eventEqCarousel" class="carousel slide w-100 h-100" data-bs-ride="false">
+                        <div class="carousel-indicators" id="eventEqCarouselIndicators"></div>
+                        <div class="carousel-inner h-100" id="eventEqCarouselInner"></div>
+                        <button class="carousel-control-prev" type="button" data-bs-target="#eventEqCarousel" data-bs-slide="prev" id="eventEqCarouselPrev">
+                            <span class="carousel-control-prev-icon" aria-hidden="true"></span>
+                            <span class="visually-hidden">上一張</span>
+                        </button>
+                        <button class="carousel-control-next" type="button" data-bs-target="#eventEqCarousel" data-bs-slide="next" id="eventEqCarouselNext">
+                            <span class="carousel-control-next-icon" aria-hidden="true"></span>
+                            <span class="visually-hidden">下一張</span>
+                        </button>
+                    </div>
+                </div>
+                <div class="p-3 bg-white">
+                    <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                        <span class="badge" id="eventEqModalStatus">狀態</span>
+                        <div id="eventEqModalCategories" class="d-flex flex-wrap gap-1"></div>
+                    </div>
+                    <div class="small text-muted fw-bold mb-1">
+                        <i class="bi bi-chat-left-dots-fill me-1"></i>器材備註說明：
+                    </div>
+                    <div id="eventEqModalRemark" class="p-2 rounded border bg-light text-dark preview-remark event-eq-modal-remark">無相關備註說明資訊。</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+<div id="eventEqDataMeta" data-default-img="{% static 'img/default.jpg' %}" class="d-none"></div>
+{{ record_equipment_data|json_script:"event-record-eq-data" }}
+{% endif %}
 
 {{ existing_ids|json_script:"existing-ids-data" }}
 <script>
@@ -405,11 +568,18 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 
+    function setPreviewBtnState(btn, isOpen) {
+        if (!btn) return;
+        const icon = document.createElement('i');
+        icon.className = isOpen ? 'bi bi-eye-slash' : 'bi bi-eye';
+        btn.replaceChildren(icon, document.createTextNode(isOpen ? ' 收合' : ' 預覽'));
+    }
+
     function resetPreviewButtons() {
         document.querySelectorAll('.eq-preview-btn').forEach(btn => {
             btn.classList.remove('btn-secondary', 'active');
             btn.classList.add('btn-outline-secondary');
-            btn.innerHTML = '<i class="bi bi-eye"></i> 預覽';
+            setPreviewBtnState(btn, false);
         });
     }
 
@@ -429,12 +599,15 @@ document.addEventListener('DOMContentLoaded', function() {
         const remark = item.getAttribute('data-remark') || '無備註說明資訊。';
         const imgUrl = item.getAttribute('data-img') || '';
 
-        if (previewName) previewName.innerText = title;
+        if (previewName) previewName.textContent = title;
         if (previewBrand) {
-            previewBrand.innerText = brand;
+            previewBrand.textContent = brand;
             previewBrand.classList.toggle('d-none', !brand);
         }
-        if (previewRemark) previewRemark.innerText = remark;
+        if (previewRemark) {
+            previewRemark.textContent = remark;
+            previewRemark.scrollTop = 0;
+        }
 
         const imgContainer = document.getElementById('previewImgContainer');
         const previewImg = document.getElementById('previewImg');
@@ -448,7 +621,7 @@ document.addEventListener('DOMContentLoaded', function() {
         }
 
         if (previewBadgeContainer) {
-            previewBadgeContainer.innerHTML = '';
+            previewBadgeContainer.replaceChildren();
             const categories = catStr
                 .replace(/[\[\]'\"]/g, '')
                 .split(',')
@@ -458,14 +631,14 @@ document.addEventListener('DOMContentLoaded', function() {
                 const badge = document.createElement('span');
                 badge.className = 'badge bg-secondary text-white';
                 badge.style.fontSize = '0.85rem';
-                badge.innerText = '未分類';
+                badge.textContent = '未分類';
                 previewBadgeContainer.appendChild(badge);
             } else {
                 categories.forEach(cat => {
                     const badge = document.createElement('span');
                     badge.className = 'badge';
                     badge.style.fontSize = '0.85rem';
-                    badge.innerText = cat;
+                    badge.textContent = cat;
                     if (cat.includes('燈光')) badge.classList.add('bg-warning', 'text-dark');
                     else if (cat.includes('常用')) badge.classList.add('bg-success', 'text-white');
                     else if (cat.includes('音響')) badge.classList.add('bg-info', 'text-dark');
@@ -480,7 +653,7 @@ document.addEventListener('DOMContentLoaded', function() {
         if (activeBtn) {
             activeBtn.classList.remove('btn-outline-secondary');
             activeBtn.classList.add('btn-secondary', 'active');
-            activeBtn.innerHTML = '<i class="bi bi-eye-slash"></i> 收合';
+            setPreviewBtnState(activeBtn, true);
         }
 
         activePreviewId = eqId;
@@ -791,7 +964,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 alert('請至少勾選一項要新增的器材！');
                 return;
             }
-            batchAddHiddenInputs.innerHTML = '';
+            batchAddHiddenInputs.replaceChildren();
             selectedEquipments.forEach((info, eqId) => {
                 const idInput = document.createElement('input');
                 idInput.type = 'hidden';
@@ -828,6 +1001,149 @@ document.addEventListener('DOMContentLoaded', function() {
     if (mainForm) {
         mainForm.addEventListener('submit', function() {
             document.querySelectorAll('.row-q, .row-r').forEach(input => input.blur());
+        });
+    }
+
+    const recordEqDataEl = document.getElementById('event-record-eq-data');
+    const eventEqMetaEl = document.getElementById('eventEqDataMeta');
+    const eventEqModalEl = document.getElementById('eventEqDetailModal');
+    if (recordEqDataEl && eventEqModalEl) {
+        let recordEqMap = {};
+        try {
+            recordEqMap = JSON.parse(recordEqDataEl.textContent || '{}');
+        } catch (err) {
+            recordEqMap = {};
+        }
+        const rawDefaultImg = eventEqMetaEl ? String(eventEqMetaEl.getAttribute('data-default-img') || '').trim() : '';
+        const safeImgPattern = /^(?:\/(?!\/)|https?:\/\/)/i;
+        const fallbackImgUrl = safeImgPattern.test(rawDefaultImg) ? rawDefaultImg : '';
+
+        const buildSafeModalImg = (rawUrl, altText) => {
+            const trimmed = String(rawUrl || '').trim();
+            const safeUrl = safeImgPattern.test(trimmed) ? trimmed : fallbackImgUrl;
+            const img = document.createElement('img');
+            img.className = 'w-100 h-100 object-fit-contain';
+            img.alt = altText;
+            if (safeUrl) {
+                img.src = safeUrl;
+            }
+            img.addEventListener('error', () => {
+                if (fallbackImgUrl && img.getAttribute('src') !== fallbackImgUrl) {
+                    img.src = fallbackImgUrl;
+                }
+            }, { once: true });
+            return img;
+        };
+
+        document.querySelectorAll('.js-open-event-eq-modal').forEach(btn => {
+            btn.addEventListener('click', function() {
+                const eqId = this.getAttribute('data-eq-id');
+                const eq = recordEqMap[eqId];
+                if (!eq) return;
+
+                const nameEl = document.getElementById('eventEqModalName');
+                const brandEl = document.getElementById('eventEqModalBrand');
+                const statusEl = document.getElementById('eventEqModalStatus');
+                const catsEl = document.getElementById('eventEqModalCategories');
+                const remarkEl = document.getElementById('eventEqModalRemark');
+                const innerEl = document.getElementById('eventEqCarouselInner');
+                const indEl = document.getElementById('eventEqCarouselIndicators');
+                const prevEl = document.getElementById('eventEqCarouselPrev');
+                const nextEl = document.getElementById('eventEqCarouselNext');
+
+                if (nameEl) nameEl.textContent = eq.name || '';
+                if (brandEl) {
+                    brandEl.textContent = eq.brand_model || '';
+                    brandEl.classList.toggle('d-none', !eq.brand_model);
+                }
+
+                if (statusEl) {
+                    statusEl.className = 'badge';
+                    if (eq.status === '正常') {
+                        statusEl.classList.add('bg-success', 'text-white');
+                        statusEl.textContent = '在社辦';
+                    } else if (eq.status === '維修') {
+                        statusEl.classList.add('bg-danger', 'text-white');
+                        statusEl.textContent = '維修中';
+                    } else if (eq.status === '退休') {
+                        statusEl.classList.add('bg-secondary', 'text-white');
+                        statusEl.textContent = '已退休';
+                    } else {
+                        statusEl.classList.add('bg-secondary', 'text-white');
+                        statusEl.textContent = eq.status || '';
+                    }
+                }
+
+                if (catsEl) {
+                    catsEl.replaceChildren();
+                    const cats = Array.isArray(eq.categories) ? eq.categories : [];
+                    if (cats.length === 0) {
+                        const badge = document.createElement('span');
+                        badge.className = 'badge bg-secondary text-white';
+                        badge.textContent = '未分類';
+                        catsEl.appendChild(badge);
+                    } else {
+                        cats.forEach(cat => {
+                            const badge = document.createElement('span');
+                            badge.className = 'badge';
+                            badge.textContent = cat;
+                            if (cat === '燈光') badge.classList.add('bg-warning', 'text-dark');
+                            else if (cat === '音響') badge.classList.add('bg-info', 'text-dark');
+                            else if (cat === '常用') badge.classList.add('bg-success', 'text-white');
+                            else badge.classList.add('bg-secondary', 'text-white');
+                            catsEl.appendChild(badge);
+                        });
+                    }
+                }
+
+                if (remarkEl) {
+                    remarkEl.textContent = eq.remark ? eq.remark : '無相關備註說明資訊。';
+                    remarkEl.scrollTop = 0;
+                }
+
+                const imgs = Array.isArray(eq.images) ? eq.images : [];
+                if (innerEl) innerEl.replaceChildren();
+                if (indEl) indEl.replaceChildren();
+
+                if (imgs.length === 0 && innerEl) {
+                    const slide = document.createElement('div');
+                    slide.className = 'carousel-item active h-100';
+                    slide.appendChild(buildSafeModalImg(fallbackImgUrl, '預設照片'));
+                    innerEl.appendChild(slide);
+                } else if (innerEl) {
+                    imgs.forEach((imgUrl, idx) => {
+                        const slide = document.createElement('div');
+                        slide.className = 'carousel-item h-100' + (idx === 0 ? ' active' : '');
+                        slide.appendChild(buildSafeModalImg(imgUrl, '器材照片'));
+                        innerEl.appendChild(slide);
+
+                        if (indEl) {
+                            const indBtn = document.createElement('button');
+                            indBtn.type = 'button';
+                            indBtn.setAttribute('data-bs-target', '#eventEqCarousel');
+                            indBtn.setAttribute('data-bs-slide-to', String(idx));
+                            if (idx === 0) indBtn.className = 'active';
+                            indBtn.setAttribute('aria-label', `Slide ${idx + 1}`);
+                            indEl.appendChild(indBtn);
+                        }
+                    });
+                }
+
+                const showControls = imgs.length > 1;
+                if (prevEl) prevEl.style.display = showControls ? 'flex' : 'none';
+                if (nextEl) nextEl.style.display = showControls ? 'flex' : 'none';
+                if (indEl) indEl.style.display = showControls ? 'flex' : 'none';
+
+                const carouselEl = document.getElementById('eventEqCarousel');
+                if (carouselEl) {
+                    const carouselInst = bootstrap.Carousel.getInstance(carouselEl);
+                    if (carouselInst) carouselInst.to(0);
+                    else new bootstrap.Carousel(carouselEl, { interval: false, ride: false });
+                }
+
+                const modalInst = bootstrap.Modal.getInstance(eventEqModalEl) || new bootstrap.Modal(eventEqModalEl);
+                modalInst.show();
+            });
         });
     }
 });
