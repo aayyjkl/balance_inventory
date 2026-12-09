@@ -643,6 +643,10 @@ class V112FeatureTests(TestCase):
         changelog_url = reverse('changelog')
         self.assertGreaterEqual(html.count(f'href="{changelog_url}"'), 2)
 
+        css_text = (settings.BASE_DIR / 'static' / 'css' / 'style.css').read_text(encoding='utf-8')
+        self.assertIn('.site-navbar-track .dropdown-menu', css_text)
+        self.assertIn('position: absolute !important;', css_text)
+
     def test_event_manage_split_preview_has_flush_media_and_scrollable_remark(self):
         self.client.force_login(self.user)
         resp = self.client.get(self.event_url)

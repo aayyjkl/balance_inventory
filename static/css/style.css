@@ -1097,6 +1097,24 @@ h1, h2, h3, h4, h5, h6 {
     padding-right: 0.25rem;
 }
 
+.site-navbar {
+    position: relative;
+    z-index: 1030;
+}
+
+.site-navbar-track .dropdown {
+    position: relative;
+}
+
+.site-navbar-track .dropdown-menu {
+    position: absolute !important;
+    top: 100%;
+    right: 0;
+    left: auto;
+    margin-top: 0.25rem;
+    z-index: 1040;
+}
+
 .site-navbar-toprow {
     display: flex;
     flex-direction: column;
