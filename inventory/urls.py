@@ -9,6 +9,7 @@ urlpatterns = [
     path('events/<str:event_id>/', views.event_manage, name='event_manage'),
     path('events/<str:event_id>/export/', views.export_event_excel, name='export_event_excel'),
     
-    # 💡 補上說明書的路由
-    path('manual/', views.manual_view, name='manual'), 
+    # 💡 補上說明書與更新日誌的路由
+    path('manual/', views.manual_view, name='manual'),
+    path('changelog/', views.changelog_view, name='changelog'),
 ]

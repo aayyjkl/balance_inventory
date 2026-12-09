@@ -112,7 +112,99 @@ document.addEventListener("DOMContentLoaded", function() {
     });
 
     initMobileScrollHints();
+    initPriorityNavbar();
 });
+
+function initPriorityNavbar() {
+    const barEl = document.getElementById('siteNavbarBar');
+    const trackEl = document.getElementById('primaryNavTrack');
+    const togglerEl = document.getElementById('navOverflowToggler');
+    const drawerEl = document.getElementById('mainNavbarCollapse');
+    if (!barEl || !trackEl || !togglerEl || !drawerEl) return;
+
+    const primaryItems = Array.from(trackEl.querySelectorAll('[data-nav-item]'));
+    if (primaryItems.length === 0) return;
+
+    const overflowMap = new Map();
+    drawerEl.querySelectorAll('[data-overflow-item]').forEach(el => {
+        const key = el.getAttribute('data-overflow-item');
+        if (key) overflowMap.set(key, el);
+    });
+
+    let lastBarWidth = -1;
+
+    const updatePriorityNav = (force = false) => {
+        const barWidth = barEl.clientWidth;
+        if (barWidth <= 0) return;
+        if (!force && Math.abs(barWidth - lastBarWidth) < 1) return;
+        lastBarWidth = barWidth;
+
+        primaryItems.forEach(item => item.classList.remove('d-none'));
+
+        const trackStyle = window.getComputedStyle(trackEl);
+        const trackGap = parseFloat(trackStyle.columnGap || trackStyle.gap || '8') || 8;
+        const widths = primaryItems.map(item => Math.ceil(item.getBoundingClientRect().width));
+        const totalAll = widths.reduce((sum, w, idx) => sum + w + (idx > 0 ? trackGap : 0), 0);
+
+        if (totalAll <= barWidth - 2) {
+            overflowMap.forEach(el => el.classList.add('d-none'));
+            togglerEl.classList.add('d-none');
+            togglerEl.setAttribute('aria-expanded', 'false');
+            if (drawerEl.classList.contains('show') || drawerEl.classList.contains('collapsing')) {
+                const collapseInst = (typeof bootstrap !== 'undefined' && bootstrap.Collapse)
+                    ? bootstrap.Collapse.getInstance(drawerEl)
+                    : null;
+                if (collapseInst) {
+                    collapseInst.hide();
+                } else {
+                    drawerEl.classList.remove('show');
+                }
+            }
+            return;
+        }
+
+        togglerEl.classList.remove('d-none');
+        const togglerWidth = Math.ceil(togglerEl.getBoundingClientRect().width);
+        const barStyle = window.getComputedStyle(barEl);
+        const barGap = parseFloat(barStyle.columnGap || barStyle.gap || '8') || 8;
+        const availWidth = barWidth - togglerWidth - barGap - 2;
+
+        let usedWidth = 0;
+        let firstOverflowIdx = primaryItems.length;
+        for (let i = 0; i < primaryItems.length; i++) {
+            const needed = widths[i] + (i > 0 ? trackGap : 0);
+            if (usedWidth + needed <= availWidth) {
+                usedWidth += needed;
+            } else {
+                firstOverflowIdx = i;
+                break;
+            }
+        }
+
+        primaryItems.forEach((item, idx) => {
+            const key = item.getAttribute('data-nav-item');
+            const overflowEl = key ? overflowMap.get(key) : null;
+            const isOverflow = idx >= firstOverflowIdx;
+            item.classList.toggle('d-none', isOverflow);
+            if (overflowEl) {
+                overflowEl.classList.toggle('d-none', !isOverflow);
+            }
+        });
+    };
+
+    window.refreshPriorityNavbar = updatePriorityNav;
+    updatePriorityNav(true);
+    window.addEventListener('resize', () => updatePriorityNav(false));
+
+    if (typeof ResizeObserver !== 'undefined') {
+        const ro = new ResizeObserver(() => updatePriorityNav(false));
+        ro.observe(barEl);
+    }
+
+    if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(() => updatePriorityNav(true));
+    }
+}
 
 function initMobileScrollHints() {
     const hints = Array.from(document.querySelectorAll('.mobile-scroll-hint'));
@@ -443,12 +535,18 @@ document.addEventListener("DOMContentLoaded", function () {
 
         // 將當前被選取的選單項目標記為 active 狀態
         document.querySelectorAll('[data-bs-theme-value]').forEach(item => {
-            if (item.getAttribute('data-bs-theme-value') === theme) {
-                item.classList.add('active');
-            } else {
-                item.classList.remove('active');
+            const isActive = item.getAttribute('data-bs-theme-value') === theme;
+            item.classList.toggle('active', isActive);
+            if (item.classList.contains('js-drawer-theme-btn')) {
+                item.classList.toggle('btn-light', isActive);
+                item.classList.toggle('text-dark', isActive);
+                item.classList.toggle('btn-outline-light', !isActive);
             }
         });
+
+        if (typeof window.refreshPriorityNavbar === 'function') {
+            window.refreshPriorityNavbar(true);
+        }
     };
 
     // 監聽來自下拉選單的點擊事件

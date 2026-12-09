@@ -5,7 +5,7 @@
 <div class="fade-in-section">
     <div class="row mb-4 text-center">
         <div class="col-12">
-            <h2 class="fw-bold text-dark">🎛️ Balance 社團器材狀態儀表板 🎛️</h2>
+            <h2 class="fw-bold text-dark page-hero-title">🎛️ Balance 社團器材狀態<span class="text-nowrap">儀表板 🎛️</span></h2>
             <p class="text-muted">國立虎尾科技大學 Balance音響控制社 — 器材即時監控系統</p>
         </div>
     </div>
@@ -51,7 +51,7 @@
     <div class="row">
         <div class="col-12">
             <div class="p-4 recent-event-box bg-white shadow-sm rounded border">
-                <div class="d-flex justify-content-between align-items-center mb-4">
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4 section-topbar">
                     <h4 class="fw-bold mb-0 text-dark">📅 最近活動紀錄</h4>
                     <a href="{% url 'event_new' %}" class="btn btn-primary btn-sm fw-bold shadow-sm">+ 登記新活動</a>
                 </div>
@@ -87,9 +87,11 @@
                                 <td><span class="badge bg-secondary text-white">{{ event.manager }}</span></td>
                                 
                                 <!-- 💡 3. 將按鈕拆分到對應的兩個 td 內 -->
-                                <!-- 編輯按鈕 -->
+                                <!-- 編輯／預覽按鈕 -->
                                 <td class="text-center">
-                                    <a href="{% url 'event_manage' event.event_id %}" class="btn btn-sm btn-outline-primary px-3">清點/編輯</a>
+                                    <a href="{% url 'event_manage' event.event_id %}" class="btn btn-sm btn-outline-primary px-3 text-nowrap">
+                                        {% if request.user.is_authenticated %}清點/編輯{% else %}<i class="bi bi-eye me-1"></i>查看器材{% endif %}
+                                    </a>
                                 </td>
                                 <!-- 匯出按鈕 -->
                                 <td class="text-center">

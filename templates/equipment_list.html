@@ -4,10 +4,22 @@
 {% block content %}
 <div class="fade-in-section">
     <div class="equipment-topbar d-flex flex-column flex-lg-row justify-content-between align-items-lg-center mb-3 gap-2 gap-lg-3">
-        <h2 class="fw-bold m-0 text-dark flex-shrink-0">📋 器材清單總表</h2>
+        <div class="equipment-topbar-head d-flex justify-content-between align-items-center gap-2 flex-shrink-0">
+            <h2 class="fw-bold m-0 text-dark flex-shrink-0">📋 器材清單總表</h2>
+            <div class="equipment-topbar-view d-flex align-items-center gap-2 flex-shrink-0">
+                <div class="btn-group shadow-sm" role="group" aria-label="View toggle">
+                    <button type="button" class="btn btn-primary active" id="btnGrid" data-action="toggle-view" data-view="grid" title="磚格檢視">
+                        <i class="bi bi-grid-3x3-gap-fill"></i>
+                    </button>
+                    <button type="button" class="btn btn-outline-primary" id="btnList" data-action="toggle-view" data-view="list" title="清單檢視">
+                        <i class="bi bi-list-ul"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
 
         <div class="equipment-topbar-actions d-flex flex-column flex-lg-row align-items-stretch align-items-lg-center gap-2 gap-lg-2 ms-lg-auto">
-            <div class="equipment-topbar-category d-flex align-items-center gap-2 flex-wrap flex-lg-nowrap order-2 order-lg-2">
+            <div class="equipment-topbar-category d-flex align-items-center gap-2 flex-wrap flex-lg-nowrap order-1 order-lg-1">
                 <span class="text-muted small fw-bold text-nowrap f-filter-label equipment-filter-label"><i class="bi bi-tags-fill me-1"></i>分類：</span>
                 <span class="mobile-scroll-hint" data-scroll-for="eqCatChips" aria-hidden="true">
                     <i class="bi bi-arrow-left-right me-1"></i>可左右滑動選擇分類
@@ -21,7 +33,7 @@
                 </div>
             </div>
 
-            <div class="equipment-topbar-status d-flex align-items-center gap-2 flex-wrap flex-lg-nowrap order-3 order-lg-3">
+            <div class="equipment-topbar-status d-flex align-items-center gap-2 flex-wrap flex-lg-nowrap order-2 order-lg-2">
                 <span class="text-muted small fw-bold text-nowrap f-filter-label equipment-filter-label"><i class="bi bi-info-circle-fill me-1"></i>狀態：</span>
                 <span class="mobile-scroll-hint" data-scroll-for="eqStatusChips" aria-hidden="true">
                     <i class="bi bi-arrow-left-right me-1"></i>可左右滑動選擇狀態
@@ -34,7 +46,7 @@
                 </div>
             </div>
 
-            <div class="equipment-topbar-sort d-flex align-items-center gap-2 order-2 order-lg-4">
+            <div class="equipment-topbar-sort d-flex align-items-center gap-2 order-3 order-lg-3">
                 <select class="form-select shadow-sm fw-bold border-secondary-subtle text-secondary select-auto-pointer" id="sortSelect">
                     <option value="name_asc">排序：名稱 (A→Z)</option>
                     <option value="name_desc">排序：名稱 (Z→A)</option>
@@ -53,18 +65,7 @@
                 </select>
             </div>
 
-            <div class="equipment-topbar-view d-flex align-items-center gap-2 order-1 order-lg-1">
-                <div class="btn-group shadow-sm" role="group" aria-label="View toggle">
-                    <button type="button" class="btn btn-primary active" id="btnGrid" data-action="toggle-view" data-view="grid" title="磚格檢視">
-                        <i class="bi bi-grid-3x3-gap-fill"></i>
-                    </button>
-                    <button type="button" class="btn btn-outline-primary" id="btnList" data-action="toggle-view" data-view="list" title="清單檢視">
-                        <i class="bi bi-list-ul"></i>
-                    </button>
-                </div>
-            </div>
-
-            <a href="/admin/inventory/equipment/" target="_blank" class="btn btn-primary px-3 shadow-sm order-5 order-lg-5 flex-shrink-0">
+            <a href="/admin/inventory/equipment/" target="_blank" class="btn btn-primary px-3 shadow-sm order-4 order-lg-4 flex-shrink-0">
                 <i class="bi bi-gear-fill me-1"></i> 管理器材
             </a>
         </div>
