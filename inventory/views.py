@@ -129,7 +129,7 @@ def equipment_list(request):
             'unit': eq.unit,
             'remark': eq.remark or '',
             'categories': eq.category_list,
-            'images': [img.image.url for img in eq.images.all()],
+            'images': [img.versioned_url for img in eq.images.all()],
             'prop': [
                 {
                     'has_tag': 'true' if p.has_property_tag else 'false',
@@ -425,7 +425,7 @@ def event_manage(request, event_id):
                 'unit': eq.unit,
                 'remark': eq.remark or '',
                 'categories': eq.category_list,
-                'images': [img.image.url for img in eq.images.all()],
+                'images': [img.versioned_url for img in eq.images.all()],
             }
 
     if request.user.is_authenticated:
@@ -720,3 +720,10 @@ def changelog_view(request):
         'intro': parsed['intro'],
         'releases': parsed['releases'],
     })
+
+
+def app_version_view(request):
+    """回傳目前系統版本號（禁止快取），供長期開啟分頁的前端背景偵測新版。"""
+    response = JsonResponse({'version': getattr(settings, 'APP_VERSION', '')})
+    response['Cache-Control'] = 'no-store, no-cache, must-revalidate, max-age=0'
+    return response

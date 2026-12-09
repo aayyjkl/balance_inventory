@@ -113,7 +113,82 @@ document.addEventListener("DOMContentLoaded", function() {
 
     initMobileScrollHints();
     initPriorityNavbar();
+    initAppVersionWatcher();
 });
+
+function initAppVersionWatcher() {
+    const metaEl = document.getElementById('appVersionMeta');
+    const bannerEl = document.getElementById('appUpdateBanner');
+    const textEl = document.getElementById('appUpdateBannerText');
+    const reloadBtn = document.getElementById('btnAppUpdateReload');
+    const dismissBtn = document.getElementById('btnAppUpdateDismiss');
+    if (!metaEl || !bannerEl) return;
+
+    const currentVersion = (metaEl.getAttribute('data-app-version') || '').trim();
+    const versionUrl = (metaEl.getAttribute('data-version-url') || '').trim();
+    if (!currentVersion || !versionUrl) return;
+
+    const THROTTLE_MS = 60000;
+    let lastCheckTs = 0;
+    let dismissedVersion = '';
+    let latestDetectedVersion = '';
+    let isChecking = false;
+
+    const checkAppVersion = (force = false) => {
+        const now = Date.now();
+        if (isChecking) return;
+        if (!force && now - lastCheckTs < THROTTLE_MS) return;
+
+        isChecking = true;
+        lastCheckTs = now;
+
+        fetch(versionUrl, {
+            cache: 'no-store',
+            credentials: 'same-origin'
+        })
+            .then(resp => (resp.ok ? resp.json() : null))
+            .then(data => {
+                if (!data || !data.version) return;
+                const serverVersion = String(data.version).trim();
+                if (serverVersion && serverVersion !== currentVersion && serverVersion !== dismissedVersion) {
+                    latestDetectedVersion = serverVersion;
+                    if (textEl) {
+                        textEl.textContent = `系統已推出新版本（v${serverVersion}），點擊「立即更新」即可套用最新功能與修正。`;
+                    }
+                    bannerEl.classList.remove('d-none');
+                }
+            })
+            .catch(() => {})
+            .finally(() => {
+                isChecking = false;
+            });
+    };
+
+    if (reloadBtn) {
+        reloadBtn.addEventListener('click', () => {
+            window.location.reload();
+        });
+    }
+
+    if (dismissBtn) {
+        dismissBtn.addEventListener('click', () => {
+            dismissedVersion = latestDetectedVersion;
+            bannerEl.classList.add('d-none');
+        });
+    }
+
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') {
+            checkAppVersion(false);
+        }
+    });
+
+    window.addEventListener('pageshow', event => {
+        if (event.persisted) {
+            checkAppVersion(true);
+        }
+    });
+}
 
 function initPriorityNavbar() {
     const barEl = document.getElementById('siteNavbarBar');

@@ -12,4 +12,5 @@ urlpatterns = [
     # 💡 補上說明書與更新日誌的路由
     path('manual/', views.manual_view, name='manual'),
     path('changelog/', views.changelog_view, name='changelog'),
+    path('version/', views.app_version_view, name='app_version'),
 ]

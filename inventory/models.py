@@ -1,5 +1,6 @@
 import os
 import re  # 💡 新增這行：匯入正則表達式模組
+import uuid
 from django.db.models.signals import post_delete, pre_save
 from django.dispatch import receiver
 from django.db import models
@@ -58,6 +59,18 @@ class EquipmentImage(models.Model):
         verbose_name = '器材照片'
         verbose_name_plural = '器材照片'
 
+    @property
+    def versioned_url(self):
+        """附加檔案最後修改時間參數作為防快取網址，兼顧既有與新上傳照片。"""
+        if not self.image:
+            return ''
+        url = self.image.url
+        try:
+            mtime = int(os.path.getmtime(self.image.path))
+            return f'{url}?v={mtime}'
+        except (OSError, ValueError, NotImplementedError):
+            return url
+
     def save(self, *args, **kwargs):
         # 1. 判斷是否為「新上傳」或「變更」的圖片，避免編輯其它欄位時重複壓縮浪費效能
         is_new_image = False
@@ -102,7 +115,8 @@ class EquipmentImage(models.Model):
             else:
                 num = self.pk
             
-            new_filename = f"{safe_name}_{safe_brand}_img_{num}.webp"
+            unique_token = uuid.uuid4().hex[:8]
+            new_filename = f"{safe_name}_{safe_brand}_img_{num}_{unique_token}.webp"
             
             # 4. 寫入記憶體，格式轉為 WEBP，壓縮品質 85
             output = BytesIO()
