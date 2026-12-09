@@ -26,7 +26,7 @@
 ## 4. 後端、Excel、測試與操作說明書
 - **一致性與查詢**：進入儀表板與器材總表時執行 `auto_heal_inventory()`；進出場異動（加入／點收／移除）皆以 `transaction.atomic()` + `select_for_update()` 鎖定庫存，並搭配 `select_related('equipment')` 與 `prefetch_related`。
 - **Excel（`views.py`, `admin.py`）**：使用 `content_disposition_header` 處理中文檔名；統一為 **A4 橫向**、**Excel 預設窄邊界**（左右 `0.25"`、上下 `0.75"`、頁首／頁尾 `0.3"`）、單頁寬縮放、`Noto Sans TC` 字體、`print_title_rows` 重複標題列、底部置中頁碼 `第 &P 頁 / 共 &N 頁`、`_excel_display_width` 自動欄寬＋自動換行，以及 `_safe_excel_text` 公式注入防護；活動清冊於 `checkin_qty == 0` 時儲存格留白並加上深色底線。
-- **測試與說明書**：修改後須通過 `.venv\Scripts\python.exe manage.py test inventory`（27 項測試）；前台功能異動須同步更新 `templates/manual.html`。
+- **測試與說明書**：修改後須通過 `.venv\Scripts\python.exe manage.py test inventory`（28 項測試）；前台功能異動須同步更新 `templates/manual.html`。
 
 ## 5. 後續版本規劃
 - 直接讀取根目錄 [`README.md`](../README.md) 中的「未來開發方向」區塊作為後續版本規劃的單一事實來源（不在此重複維護）。

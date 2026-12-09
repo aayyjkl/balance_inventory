@@ -24,7 +24,7 @@
 ## 4. Backend, Excel, Tests & Manual
 - **Consistency & Queries**: Run `auto_heal_inventory()` on dashboard/equipment list; wrap checkout/checkin/remove actions in `transaction.atomic()` + `select_for_update()`. Use `select_related('equipment')` and `prefetch_related`.
 - **Excel (`views.py`, `admin.py`)**: Export `.xlsx` with `content_disposition_header`, **A4 Landscape**, **Excel Narrow margins** (L/R `0.25"`, T/B `0.75"`, H/F `0.3"`), fit-to-1-page-wide, `Noto Sans TC`, `print_title_rows`, centered footer `第 &P 頁 / 共 &N 頁`, `_excel_display_width` auto-width + `wrap_text`, and `_safe_excel_text` formula-injection guard. Leave `checkin_qty == 0` cells blank with dark bottom border.
-- **Tests & Manual**: Keep `inventory/tests.py` (27 tests) passing via `.venv\Scripts\python.exe manage.py test inventory`. Sync `templates/manual.html` Accordion whenever UI features change.
+- **Tests & Manual**: Keep `inventory/tests.py` (28 tests) passing via `.venv\Scripts\python.exe manage.py test inventory`. Sync `templates/manual.html` Accordion whenever UI features change.
 
 ## 5. Roadmap
 - Read the "未來開發方向" section in `README.md` as the single source of truth for upcoming version plans.

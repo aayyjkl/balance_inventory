@@ -760,3 +760,27 @@ class V113CacheAndUpdateTests(TestCase):
                 self.assertEqual(resp.status_code, 200)
                 self.assertContains(resp, second_url)
                 img_obj.delete()
+
+    def test_changelog_accordion_collapse_and_github_release_links(self):
+        resp = self.client.get(reverse('changelog'))
+        self.assertEqual(resp.status_code, 200)
+        html = resp.content.decode('utf-8')
+
+        self.assertIn('id="changelogAccordion"', html)
+        self.assertNotIn('data-bs-parent="#changelogAccordion"', html)
+        self.assertIn('id="changelogCollapse1"', html)
+        self.assertIn('class="accordion-collapse collapse show"', html)
+        self.assertIn('aria-expanded="true"', html)
+        self.assertIn('id="changelogCollapse2"', html)
+        self.assertIn('aria-expanded="false"', html)
+
+        for tag in ['Releases-1.1.3', 'Releases-1.1.2', 'Releases-1.1.1', 'Releases-1.1.0', 'Release']:
+            self.assertIn(f'https://github.com/aayyjkl/balance_inventory/releases/tag/{tag}', html)
+        self.assertIn('rel="noopener noreferrer"', html)
+
+        fallback_parsed = _parse_changelog_markdown("## [v2.0.0] - 2027-01-01\n- 新版功能\n")
+        self.assertEqual(fallback_parsed['releases'][0]['tag'], 'Releases-2.0.0')
+        self.assertEqual(
+            fallback_parsed['releases'][0]['release_url'],
+            'https://github.com/aayyjkl/balance_inventory/releases/tag/Releases-2.0.0',
+        )

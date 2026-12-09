@@ -1194,6 +1194,37 @@ h1, h2, h3, h4, h5, h6 {
     padding-left: 1.25rem;
 }
 
+.changelog-accordion-btn {
+    padding: 1rem 1.25rem;
+    color: inherit;
+    background-color: transparent !important;
+    box-shadow: none !important;
+}
+
+.changelog-accordion-btn:not(.collapsed) {
+    color: inherit;
+    background-color: transparent !important;
+    box-shadow: none !important;
+}
+
+.changelog-tag-link {
+    border-radius: 50rem;
+    font-size: 0.82rem;
+    font-weight: 600;
+}
+
+@media (max-width: 767.98px) {
+    .changelog-accordion-btn {
+        padding: 0.85rem 1rem;
+    }
+
+    .changelog-tag-link {
+        min-height: 34px !important;
+        font-size: 0.84rem !important;
+        padding: 0.2rem 0.65rem !important;
+    }
+}
+
 .changelog-code {
     padding: 0.12rem 0.4rem;
     border-radius: 0.25rem;
@@ -1339,13 +1370,22 @@ h1, h2, h3, h4, h5, h6 {
 [data-bs-theme="dark"] .eq-picker-preview-header,
 [data-bs-theme="dark"] .eq-picker-preview-media,
 [data-bs-theme="dark"] .event-eq-modal-media,
-[data-bs-theme="dark"] .changelog-card-header {
+[data-bs-theme="dark"] .changelog-card-header,
+[data-bs-theme="dark"] .changelog-card-body {
     border-color: #3e3e4f !important;
 }
 
 [data-bs-theme="dark"] .changelog-card {
     background-color: #1e1e24 !important;
     border: 1px solid #2d2d34 !important;
+}
+
+[data-bs-theme="dark"] .changelog-card-header {
+    background-color: #1e1e24 !important;
+}
+
+[data-bs-theme="dark"] .changelog-accordion-btn {
+    color: #f1f3f5 !important;
 }
 
 [data-bs-theme="dark"] .changelog-code {
