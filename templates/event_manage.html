@@ -252,7 +252,7 @@
                                  data-brand="{{ eq.brand_model }}"
                                  data-name="{{ eq.name }} - {{ eq.brand_model }}"
                                  data-search="{{ eq.name }} {{ eq.brand_model }}"
-                                 data-img="{% if eq.images.first %}{{ eq.images.first.image.url }}{% else %}{% static 'img/default.jpg' %}{% endif %}"
+                                 data-img="{% if eq.images.first %}{{ eq.images.first.versioned_url }}{% else %}{% static 'img/default.jpg' %}{% endif %}"
                                  data-remark="{{ eq.remark|default_if_none:'無備註說明資訊。' }}">
                                 <div class="eq-picker-row">
                                     <div class="form-check m-0 pt-1">

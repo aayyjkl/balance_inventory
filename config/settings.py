@@ -41,6 +41,8 @@ _load_dotenv(BASE_DIR / '.env')
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/6.0/howto/deployment/checklist/
 
+APP_VERSION = '1.1.3'
+
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = False
 
@@ -76,6 +78,7 @@ MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
+    'inventory.middleware.HtmlNoCacheMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
@@ -99,6 +102,7 @@ TEMPLATES = [
                 'django.template.context_processors.request',
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
+                'inventory.context_processors.app_version',
             ],
         },
     },
@@ -164,6 +168,23 @@ STATIC_ROOT = os.path.join(BASE_DIR, 'staticfiles')
 
 MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
+
+
+def get_staticfiles_backend(debug, is_dev_cli=False):
+    """正式環境使用含內容雜湊的 ManifestStaticFilesStorage，開發與測試維持預設儲存。"""
+    if debug or is_dev_cli:
+        return 'django.contrib.staticfiles.storage.StaticFilesStorage'
+    return 'django.contrib.staticfiles.storage.ManifestStaticFilesStorage'
+
+
+STORAGES = {
+    'default': {
+        'BACKEND': 'django.core.files.storage.FileSystemStorage',
+    },
+    'staticfiles': {
+        'BACKEND': get_staticfiles_backend(DEBUG, _is_dev_cli),
+    },
+}
 
 # 瀏覽器與 Cookie 安全防護設定
 SECURE_CONTENT_TYPE_NOSNIFF = True

@@ -1,6 +1,7 @@
 import csv
 import re
 import unicodedata
+from urllib.parse import quote
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -129,7 +130,7 @@ def equipment_list(request):
             'unit': eq.unit,
             'remark': eq.remark or '',
             'categories': eq.category_list,
-            'images': [img.image.url for img in eq.images.all()],
+            'images': [img.versioned_url for img in eq.images.all()],
             'prop': [
                 {
                     'has_tag': 'true' if p.has_property_tag else 'false',
@@ -425,7 +426,7 @@ def event_manage(request, event_id):
                 'unit': eq.unit,
                 'remark': eq.remark or '',
                 'categories': eq.category_list,
-                'images': [img.image.url for img in eq.images.all()],
+                'images': [img.versioned_url for img in eq.images.all()],
             }
 
     if request.user.is_authenticated:
@@ -636,6 +637,9 @@ def _section_meta(title):
     return 'bi-check2-circle', 'bg-secondary text-white'
 
 
+GITHUB_RELEASES_TAG_BASE = 'https://github.com/aayyjkl/balance_inventory/releases/tag/'
+
+
 def _parse_changelog_markdown(md_text):
     """將 CHANGELOG.md 安全解析為版本卡片與分類清單結構。"""
     intro_lines = []
@@ -651,10 +655,19 @@ def _parse_changelog_markdown(md_text):
 
         ver_match = _VERSION_HEADER_PATTERN.match(stripped)
         if ver_match:
+            version = ver_match.group(1).strip()
+            explicit_tag = (ver_match.group(3) or '').strip()
+            if explicit_tag:
+                tag = explicit_tag
+            else:
+                clean_ver = version[1:] if version.lower().startswith('v') else version
+                tag = f'Releases-{clean_ver}' if clean_ver else ''
+            release_url = f'{GITHUB_RELEASES_TAG_BASE}{quote(tag, safe="")}' if tag else ''
             current_release = {
-                'version': ver_match.group(1).strip(),
+                'version': version,
                 'date': ver_match.group(2).strip(),
-                'tag': (ver_match.group(3) or '').strip(),
+                'tag': tag,
+                'release_url': release_url,
                 'is_latest': len(releases) == 0,
                 'sections': [],
             }
@@ -720,3 +733,10 @@ def changelog_view(request):
         'intro': parsed['intro'],
         'releases': parsed['releases'],
     })
+
+
+def app_version_view(request):
+    """回傳目前系統版本號（禁止快取），供長期開啟分頁的前端背景偵測新版。"""
+    response = JsonResponse({'version': getattr(settings, 'APP_VERSION', '')})
+    response['Cache-Control'] = 'no-store, no-cache, must-revalidate, max-age=0'
+    return response

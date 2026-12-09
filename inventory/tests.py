@@ -1,14 +1,20 @@
 from datetime import date
 from io import BytesIO
 import json
+import os
 import re
+import tempfile
 import openpyxl
+from PIL import Image
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.messages import get_messages
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
 from django.urls import reverse
+from config.settings import get_staticfiles_backend
 from .admin import export_equipment_to_excel
-from .models import Equipment, EquipmentProperty, Event, EventEquipment
+from .models import Equipment, EquipmentImage, EquipmentProperty, Event, EventEquipment
 from .views import _parse_changelog_markdown
 
 
@@ -633,9 +639,13 @@ class V112FeatureTests(TestCase):
         self.assertIn('id="mainNavbarCollapse"', html)
         self.assertIn('data-nav-item="equipment"', html)
         self.assertIn('data-overflow-item="changelog"', html)
-        self.assertIn('版本v1.1.2', html)
+        self.assertIn(f'版本v{settings.APP_VERSION}', html)
         changelog_url = reverse('changelog')
         self.assertGreaterEqual(html.count(f'href="{changelog_url}"'), 2)
+
+        css_text = (settings.BASE_DIR / 'static' / 'css' / 'style.css').read_text(encoding='utf-8')
+        self.assertIn('.site-navbar-track .dropdown-menu', css_text)
+        self.assertIn('position: absolute !important;', css_text)
 
     def test_event_manage_split_preview_has_flush_media_and_scrollable_remark(self):
         self.client.force_login(self.user)
@@ -652,3 +662,129 @@ class V112FeatureTests(TestCase):
         batch_btn_idx = html.index('id="btnBatchAdd"')
         self.assertLess(workspace_idx, preview_idx)
         self.assertLess(preview_idx, batch_btn_idx)
+
+
+class V113CacheAndUpdateTests(TestCase):
+    def setUp(self):
+        self.event = Event.objects.create(
+            event_id='115B-C001',
+            name='快取測試活動',
+            location='社辦',
+            date=date(2026, 12, 10),
+            return_date=date(2026, 12, 11),
+            manager='測試員',
+        )
+
+    def test_version_endpoint_returns_app_version_with_no_store(self):
+        resp = self.client.get(reverse('app_version'))
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.json(), {'version': settings.APP_VERSION})
+        cache_control = resp.get('Cache-Control', '')
+        self.assertIn('no-store', cache_control)
+        self.assertIn('no-cache', cache_control)
+
+    def test_html_pages_include_no_cache_header_while_excel_export_keeps_own_headers(self):
+        for url in [reverse('dashboard'), reverse('equipment_list'), reverse('changelog')]:
+            resp = self.client.get(url)
+            self.assertEqual(resp.status_code, 200)
+            self.assertEqual(resp.get('Cache-Control'), 'no-cache, must-revalidate')
+
+        export_resp = self.client.get(
+            reverse('export_event_excel', kwargs={'event_id': self.event.event_id})
+        )
+        self.assertEqual(export_resp.status_code, 200)
+        self.assertNotEqual(export_resp.get('Cache-Control'), 'no-cache, must-revalidate')
+
+    def test_base_template_renders_app_version_meta_and_update_banner(self):
+        resp = self.client.get(reverse('dashboard'))
+        self.assertEqual(resp.status_code, 200)
+        html = resp.content.decode('utf-8')
+        self.assertIn('id="appUpdateBanner"', html)
+        self.assertIn('id="btnAppUpdateReload"', html)
+        self.assertIn('id="appVersionMeta"', html)
+        self.assertIn(f'data-app-version="{settings.APP_VERSION}"', html)
+        self.assertIn(f'data-version-url="{reverse("app_version")}"', html)
+        self.assertIn(f'版本v{settings.APP_VERSION}', html)
+
+    def test_production_staticfiles_storage_uses_manifest_backend(self):
+        self.assertEqual(
+            get_staticfiles_backend(debug=False, is_dev_cli=False),
+            'django.contrib.staticfiles.storage.ManifestStaticFilesStorage',
+        )
+        self.assertEqual(
+            get_staticfiles_backend(debug=True, is_dev_cli=False),
+            'django.contrib.staticfiles.storage.StaticFilesStorage',
+        )
+        self.assertEqual(
+            get_staticfiles_backend(debug=False, is_dev_cli=True),
+            'django.contrib.staticfiles.storage.StaticFilesStorage',
+        )
+
+    def _make_test_upload(self, color, filename):
+        buf = BytesIO()
+        Image.new('RGB', (40, 30), color=color).save(buf, format='PNG')
+        return SimpleUploadedFile(filename, buf.getvalue(), content_type='image/png')
+
+    def test_equipment_image_unique_filename_and_versioned_url_busts_media_cache(self):
+        eq = Equipment.objects.create(
+            name='測試音箱',
+            brand_model='M-100',
+            category='音響',
+            status='正常',
+            total_quantity=2,
+            available_qty=2,
+            unit='顆',
+        )
+        with tempfile.TemporaryDirectory() as tmp_media_dir:
+            with self.settings(MEDIA_ROOT=tmp_media_dir):
+                img_obj = EquipmentImage.objects.create(
+                    equipment=eq,
+                    image=self._make_test_upload((200, 40, 40), 'first.png'),
+                )
+                first_name = img_obj.image.name
+                first_path = img_obj.image.path
+                first_url = img_obj.versioned_url
+                self.assertRegex(first_name, r'_img_1_[0-9a-f]{8}\.webp$')
+                self.assertRegex(first_url, r'\?v=\d+$')
+                self.assertTrue(os.path.isfile(first_path))
+
+                # 替換同一筆 EquipmentImage 的照片，必須產生新檔名與新 versioned_url，並清除舊檔
+                img_obj.image = self._make_test_upload((40, 90, 200), 'second.png')
+                img_obj.save()
+                second_name = img_obj.image.name
+                second_url = img_obj.versioned_url
+                self.assertNotEqual(first_name, second_name)
+                self.assertNotEqual(first_url, second_url)
+                self.assertRegex(second_url, r'\?v=\d+$')
+                self.assertFalse(os.path.isfile(first_path))
+                self.assertTrue(os.path.isfile(img_obj.image.path))
+
+                # 前台器材總表亦須輸出帶 ?v= 的圖片網址
+                resp = self.client.get(reverse('equipment_list'))
+                self.assertEqual(resp.status_code, 200)
+                self.assertContains(resp, second_url)
+                img_obj.delete()
+
+    def test_changelog_accordion_collapse_and_github_release_links(self):
+        resp = self.client.get(reverse('changelog'))
+        self.assertEqual(resp.status_code, 200)
+        html = resp.content.decode('utf-8')
+
+        self.assertIn('id="changelogAccordion"', html)
+        self.assertNotIn('data-bs-parent="#changelogAccordion"', html)
+        self.assertIn('id="changelogCollapse1"', html)
+        self.assertIn('class="accordion-collapse collapse show"', html)
+        self.assertIn('aria-expanded="true"', html)
+        self.assertIn('id="changelogCollapse2"', html)
+        self.assertIn('aria-expanded="false"', html)
+
+        for tag in ['Releases-1.1.3', 'Releases-1.1.2', 'Releases-1.1.1', 'Releases-1.1.0', 'Release']:
+            self.assertIn(f'https://github.com/aayyjkl/balance_inventory/releases/tag/{tag}', html)
+        self.assertIn('rel="noopener noreferrer"', html)
+
+        fallback_parsed = _parse_changelog_markdown("## [v2.0.0] - 2027-01-01\n- 新版功能\n")
+        self.assertEqual(fallback_parsed['releases'][0]['tag'], 'Releases-2.0.0')
+        self.assertEqual(
+            fallback_parsed['releases'][0]['release_url'],
+            'https://github.com/aayyjkl/balance_inventory/releases/tag/Releases-2.0.0',
+        )

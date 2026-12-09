@@ -1097,6 +1097,24 @@ h1, h2, h3, h4, h5, h6 {
     padding-right: 0.25rem;
 }
 
+.site-navbar {
+    position: relative;
+    z-index: 1030;
+}
+
+.site-navbar-track .dropdown {
+    position: relative;
+}
+
+.site-navbar-track .dropdown-menu {
+    position: absolute !important;
+    top: 100%;
+    right: 0;
+    left: auto;
+    margin-top: 0.25rem;
+    z-index: 1040;
+}
+
 .site-navbar-toprow {
     display: flex;
     flex-direction: column;
@@ -1192,6 +1210,37 @@ h1, h2, h3, h4, h5, h6 {
 .changelog-list,
 .changelog-sublist {
     padding-left: 1.25rem;
+}
+
+.changelog-accordion-btn {
+    padding: 1rem 1.25rem;
+    color: inherit;
+    background-color: transparent !important;
+    box-shadow: none !important;
+}
+
+.changelog-accordion-btn:not(.collapsed) {
+    color: inherit;
+    background-color: transparent !important;
+    box-shadow: none !important;
+}
+
+.changelog-tag-link {
+    border-radius: 50rem;
+    font-size: 0.82rem;
+    font-weight: 600;
+}
+
+@media (max-width: 767.98px) {
+    .changelog-accordion-btn {
+        padding: 0.85rem 1rem;
+    }
+
+    .changelog-tag-link {
+        min-height: 34px !important;
+        font-size: 0.84rem !important;
+        padding: 0.2rem 0.65rem !important;
+    }
 }
 
 .changelog-code {
@@ -1339,13 +1388,22 @@ h1, h2, h3, h4, h5, h6 {
 [data-bs-theme="dark"] .eq-picker-preview-header,
 [data-bs-theme="dark"] .eq-picker-preview-media,
 [data-bs-theme="dark"] .event-eq-modal-media,
-[data-bs-theme="dark"] .changelog-card-header {
+[data-bs-theme="dark"] .changelog-card-header,
+[data-bs-theme="dark"] .changelog-card-body {
     border-color: #3e3e4f !important;
 }
 
 [data-bs-theme="dark"] .changelog-card {
     background-color: #1e1e24 !important;
     border: 1px solid #2d2d34 !important;
+}
+
+[data-bs-theme="dark"] .changelog-card-header {
+    background-color: #1e1e24 !important;
+}
+
+[data-bs-theme="dark"] .changelog-accordion-btn {
+    color: #f1f3f5 !important;
 }
 
 [data-bs-theme="dark"] .changelog-code {
@@ -1363,4 +1421,24 @@ h1, h2, h3, h4, h5, h6 {
 
 [data-bs-theme="dark"] .mobile-scroll-hint i {
     color: #6ea8fe !important;
+}
+
+.app-update-banner-inner {
+    background-color: #eef5ff;
+    border: 1px solid #b6d4fe;
+    color: #084298;
+}
+
+[data-bs-theme="dark"] .app-update-banner-inner {
+    background-color: #1c2436;
+    border-color: #2f4266;
+    color: #cfe2ff;
+}
+
+@media (max-width: 767.98px) {
+    .app-update-banner .btn-sm {
+        min-height: 36px !important;
+        font-size: 0.88rem !important;
+        padding: 0.25rem 0.7rem !important;
+    }
 }
