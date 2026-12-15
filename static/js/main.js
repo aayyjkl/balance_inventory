@@ -126,21 +126,56 @@ function initAppVersionWatcher() {
 
     const currentVersion = (metaEl.getAttribute('data-app-version') || '').trim();
     const versionUrl = (metaEl.getAttribute('data-version-url') || '').trim();
-    if (!currentVersion || !versionUrl) return;
+    if (!currentVersion) return;
 
-    const THROTTLE_MS = 60000;
-    let lastCheckTs = 0;
+    const THROTTLE_MS = 12 * 60 * 60 * 1000;
+    const STORAGE_KEY = 'balance_version_last_check_ts';
+    let memoryLastCheckTs = Date.now();
     let dismissedVersion = '';
     let latestDetectedVersion = '';
     let isChecking = false;
 
+    const getLastCheckTs = () => {
+        try {
+            const raw = window.localStorage.getItem(STORAGE_KEY);
+            const parsed = raw ? parseInt(raw, 10) : NaN;
+            return Number.isFinite(parsed) ? parsed : memoryLastCheckTs;
+        } catch (err) {
+            return memoryLastCheckTs;
+        }
+    };
+
+    const setLastCheckTs = ts => {
+        memoryLastCheckTs = ts;
+        try {
+            window.localStorage.setItem(STORAGE_KEY, String(ts));
+        } catch (err) {
+            // 忽略無痕模式或儲存空間限制
+        }
+    };
+
+    const showUpdateBanner = rawVersion => {
+        if (!rawVersion) return;
+        const serverVersion = String(rawVersion).trim();
+        if (serverVersion && serverVersion !== currentVersion && serverVersion !== dismissedVersion) {
+            latestDetectedVersion = serverVersion;
+            if (textEl) {
+                textEl.textContent = `系統已推出新版本（v${serverVersion}），點擊「立即更新」即可套用最新功能與修正。`;
+            }
+            bannerEl.classList.remove('d-none');
+        }
+    };
+
+    window.notifyServerAppVersion = showUpdateBanner;
+    setLastCheckTs(Date.now());
+
     const checkAppVersion = (force = false) => {
+        if (!versionUrl || isChecking) return;
         const now = Date.now();
-        if (isChecking) return;
-        if (!force && now - lastCheckTs < THROTTLE_MS) return;
+        if (!force && now - getLastCheckTs() < THROTTLE_MS) return;
 
         isChecking = true;
-        lastCheckTs = now;
+        setLastCheckTs(now);
 
         fetch(versionUrl, {
             cache: 'no-store',
@@ -148,14 +183,8 @@ function initAppVersionWatcher() {
         })
             .then(resp => (resp.ok ? resp.json() : null))
             .then(data => {
-                if (!data || !data.version) return;
-                const serverVersion = String(data.version).trim();
-                if (serverVersion && serverVersion !== currentVersion && serverVersion !== dismissedVersion) {
-                    latestDetectedVersion = serverVersion;
-                    if (textEl) {
-                        textEl.textContent = `系統已推出新版本（v${serverVersion}），點擊「立即更新」即可套用最新功能與修正。`;
-                    }
-                    bannerEl.classList.remove('d-none');
+                if (data && data.version) {
+                    showUpdateBanner(data.version);
                 }
             })
             .catch(() => {})
@@ -185,7 +214,7 @@ function initAppVersionWatcher() {
 
     window.addEventListener('pageshow', event => {
         if (event.persisted) {
-            checkAppVersion(true);
+            checkAppVersion(false);
         }
     });
 }
@@ -293,15 +322,26 @@ function initMobileScrollHints() {
         if (!scroller) return;
 
         const update = () => {
-            const hasOverflow = scroller.clientWidth > 0 && (scroller.scrollWidth > scroller.clientWidth + 2);
+            const maxScroll = scroller.scrollWidth - scroller.clientWidth;
+            const hasOverflow = scroller.clientWidth > 0 && maxScroll > 2;
             hint.classList.toggle('is-overflowing', hasOverflow);
             if (!hasOverflow) {
-                hint.classList.remove('is-scrolled');
+                hint.classList.remove('is-scrolled', 'is-at-end');
                 return;
             }
-            const hasStarted = scroller.scrollLeft > 8;
-            const atEnd = scroller.scrollLeft + scroller.clientWidth >= scroller.scrollWidth - 4;
-            hint.classList.toggle('is-scrolled', hasStarted || atEnd);
+            const startThreshold = Math.min(64, maxScroll * 0.3);
+            const endThreshold = Math.min(32, maxScroll * 0.2);
+            const atStart = scroller.scrollLeft <= startThreshold;
+            const atEnd = scroller.scrollLeft >= maxScroll - endThreshold;
+
+            if (atStart) {
+                hint.classList.remove('is-at-end', 'is-scrolled');
+            } else if (atEnd) {
+                hint.classList.add('is-at-end');
+                hint.classList.remove('is-scrolled');
+            } else {
+                hint.classList.add('is-scrolled');
+            }
         };
 
         scroller.addEventListener('scroll', update, { passive: true });

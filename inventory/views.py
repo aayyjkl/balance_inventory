@@ -1,7 +1,6 @@
-import csv
 import re
 import unicodedata
-from urllib.parse import quote
+from urllib.parse import quote, urlparse
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -13,7 +12,7 @@ from django.http import HttpResponse, JsonResponse
 from django.shortcuts import render, get_object_or_404, redirect
 from django.utils.dateparse import parse_date
 from django.utils.http import content_disposition_header
-from .models import Equipment, Event, EventEquipment
+from .models import Equipment, Event, EventEquipment, SiteSetting
 import openpyxl
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 from openpyxl.utils import get_column_letter
@@ -56,11 +55,41 @@ def _event_wizard_data(post_data):
     }
 
 
+def _validate_event_id(input_event_id, exclude_pk=None):
+    """驗證活動編號長度、路徑安全性與唯一性，回傳錯誤訊息或 None。"""
+    if len(input_event_id) > 50:
+        return '活動編號長度不得超過 50 個字元。'
+    if '/' in input_event_id:
+        return '活動編號不可包含斜線「/」字元，請改用連字號「-」或其他符號。'
+    qs = Event.objects.filter(event_id=input_event_id)
+    if exclude_pk is not None:
+        qs = qs.exclude(pk=exclude_pk)
+    if qs.exists():
+        return f'活動編號「{input_event_id}」已存在！'
+    return None
+
+
+def _get_event_id_lookup_context():
+    """從系統參數單例安全讀取活動編號查詢連結與提示說明。"""
+    cfg = SiteSetting.get_solo()
+    raw_url = (cfg.event_id_lookup_url or '').strip()
+    parsed = urlparse(raw_url) if raw_url else None
+    is_safe_http_url = bool(
+        parsed and parsed.scheme.lower() in ('http', 'https') and parsed.netloc
+    )
+    return {
+        'event_id_lookup_url': raw_url if (cfg.event_id_lookup_enabled and is_safe_http_url) else '',
+        'event_id_lookup_label': (cfg.event_id_lookup_label or '').strip() or '查詢活動編號',
+        'event_id_lookup_note': (cfg.event_id_lookup_note or '').strip(),
+    }
+
+
 def _render_event_form_error(request, message, post_data, existing_ids):
     messages.error(request, message)
     return render(request, 'event_manage.html', {
         'wizard_data': _event_wizard_data(post_data),
         'existing_ids': existing_ids,
+        **_get_event_id_lookup_context(),
     })
 
 def auto_heal_inventory():
@@ -190,10 +219,11 @@ def event_new(request):
                 existing_ids,
             )
 
-        if Event.objects.filter(event_id=input_event_id).exists():
+        id_err = _validate_event_id(input_event_id)
+        if id_err:
             return _render_event_form_error(
                 request,
-                f'❌ 建立失敗：活動編號「{input_event_id}」已存在！',
+                f'❌ 建立失敗：{id_err}',
                 request.POST,
                 existing_ids,
             )
@@ -213,7 +243,10 @@ def event_new(request):
             messages.success(request, '✅ 新活動單據已建立，請開始勾選出場器材')
             return redirect('event_manage', event_id=event.event_id)
             
-    return render(request, 'event_manage.html', {'existing_ids': existing_ids})
+    return render(request, 'event_manage.html', {
+        'existing_ids': existing_ids,
+        **_get_event_id_lookup_context(),
+    })
 
 # ==========================================
 # 4. 活動進出場管理（未登入為唯讀預覽，登入後可清點編輯）
@@ -229,10 +262,11 @@ def event_manage(request, event_id):
         action = request.POST.get('action')
         if action == 'save_event':
             form_data = _event_wizard_data(request.POST)
+            input_event_id = form_data['event_id']
             date_obj = parse_date(form_data['date'])
             return_date_obj = parse_date(form_data['return_date'])
 
-            if not form_data['name'] or not form_data['location'] or not form_data['manager']:
+            if not input_event_id or not form_data['name'] or not form_data['location'] or not form_data['manager']:
                 messages.error(request, '❌ 儲存失敗：請把所有必填欄位填完整。')
                 return redirect('event_manage', event_id=event.event_id)
 
@@ -244,13 +278,25 @@ def event_manage(request, event_id):
             if return_date_obj < date_obj:
                 messages.error(request, '❌ 儲存失敗：預定返場日期不能早於出場日期！已恢復原設定。')
                 return redirect('event_manage', event_id=event.event_id)
-                
-            event.name = form_data['name']
-            event.location = form_data['location'] # 💡 儲存變更的地點
-            event.date = date_obj
-            event.return_date = return_date_obj
-            event.manager = form_data['manager']
-            event.save()
+
+            id_err = _validate_event_id(input_event_id, exclude_pk=event.pk)
+            if id_err:
+                messages.error(request, f'❌ 儲存失敗：{id_err}')
+                return redirect('event_manage', event_id=event.event_id)
+
+            with transaction.atomic():
+                if Event.objects.select_for_update().filter(event_id=input_event_id).exclude(pk=event.pk).exists():
+                    messages.error(request, f'❌ 儲存失敗：活動編號「{input_event_id}」已存在！')
+                    return redirect('event_manage', event_id=event.event_id)
+
+                event.event_id = input_event_id
+                event.name = form_data['name']
+                event.location = form_data['location'] # 💡 儲存變更的地點
+                event.date = date_obj
+                event.return_date = return_date_obj
+                event.manager = form_data['manager']
+                event.save()
+
             if request.POST.get('redirect_to') == 'dashboard':
                 messages.success(request, f'❗ 活動「{event.name}」資訊已變更')
                 return redirect('dashboard')
@@ -376,6 +422,7 @@ def event_manage(request, event_id):
                     'ok': True,
                     'record_id': record.id,
                     'checkin_qty': record.checkin_qty,
+                    'version': getattr(settings, 'APP_VERSION', ''),
                 })
             
         elif action == 'delete_record':
@@ -445,6 +492,7 @@ def event_manage(request, event_id):
         'existing_ids': existing_ids,
         'is_readonly_preview': is_readonly_preview,
         'record_equipment_data': record_equipment_data,
+        **_get_event_id_lookup_context(),
     })
 
 # ==========================================

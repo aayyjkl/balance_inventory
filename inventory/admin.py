@@ -1,7 +1,10 @@
 from django import forms
-# pyrefly: ignore [missing-import]
 from django.contrib import admin
-from .models import Equipment, EquipmentImage, EquipmentProperty, Event  # 💡 記得匯入新的 EquipmentProperty
+from .models import Equipment, EquipmentImage, EquipmentProperty, Event, SiteSetting
+
+admin.site.site_header = 'Balance 器材管理後台'
+admin.site.site_title = 'Balance 器材管理後台'
+admin.site.index_title = '系統資料與參數管理'
 import unicodedata
 import openpyxl
 from openpyxl.styles import Alignment, Font, PatternFill
@@ -32,9 +35,9 @@ class DatalistWidget(forms.TextInput):
         # 關閉瀏覽器歷史紀錄，減少原生選單閃爍的問題
         attrs['autocomplete'] = 'off'
         
-        # 💡 將寬度限制為 65px
+        # 💡 放寬輸入框寬度，確保中文單位與瀏覽器下拉箭頭完整顯示
         current_style = attrs.get('style', '')
-        attrs['style'] = f"{current_style} width: 35px;".strip()
+        attrs['style'] = f"{current_style} width: 90px;".strip()
         
         # 1. 取得原生輸入框的 HTML，並強制轉為標準字串 (str)
         input_html = str(super().render(name, value, attrs, renderer))
@@ -279,3 +282,27 @@ class EventAdmin(admin.ModelAdmin):
     list_display = ('event_id', 'name', 'location', 'date', 'manager')
     search_fields = ('event_id', 'name', 'location', 'manager')
     list_filter = ('date',)
+
+
+@admin.register(SiteSetting)
+class SiteSettingAdmin(admin.ModelAdmin):
+    list_display = ('__str__', 'event_id_lookup_enabled', 'event_id_lookup_label', 'event_id_lookup_note')
+    fieldsets = (
+        ('活動編號查詢與提示設定', {
+            'fields': (
+                'event_id_lookup_enabled',
+                'event_id_lookup_label',
+                'event_id_lookup_url',
+                'event_id_lookup_note',
+            ),
+            'description': '供社團或器材管理單位設定外部活動編號查詢連結與提示說明；每學期可隨時於此更新網址或切換開放狀態，無需修改程式碼。',
+        }),
+    )
+
+    def has_add_permission(self, request):
+        if SiteSetting.objects.exists():
+            return False
+        return super().has_add_permission(request)
+
+    def has_delete_permission(self, request, obj=None):
+        return False

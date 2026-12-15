@@ -7,14 +7,16 @@ import tempfile
 import openpyxl
 from PIL import Image
 from django.conf import settings
+from django.contrib import admin as django_admin
 from django.contrib.auth import get_user_model
 from django.contrib.messages import get_messages
+from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import TestCase
+from django.test import RequestFactory, TestCase
 from django.urls import reverse
 from config.settings import get_staticfiles_backend
-from .admin import export_equipment_to_excel
-from .models import Equipment, EquipmentImage, EquipmentProperty, Event, EventEquipment
+from .admin import DatalistWidget, SiteSettingAdmin, export_equipment_to_excel
+from .models import Equipment, EquipmentImage, EquipmentProperty, Event, EventEquipment, SiteSetting
 from .views import _parse_changelog_markdown
 
 
@@ -788,3 +790,270 @@ class V113CacheAndUpdateTests(TestCase):
             fallback_parsed['releases'][0]['release_url'],
             'https://github.com/aayyjkl/balance_inventory/releases/tag/Releases-2.0.0',
         )
+
+
+class V120UpgradeAndFeatureTests(TestCase):
+    def setUp(self):
+        User = get_user_model()
+        self.staff_user = User.objects.create_user(
+            username='admin_tester',
+            password='password123',
+            is_staff=True,
+            is_superuser=True,
+        )
+        self.event = Event.objects.create(
+            event_id='115B-E001',
+            name='校慶演唱會',
+            location='演藝廳',
+            date=date(2026, 12, 15),
+            return_date=date(2026, 12, 16),
+            manager='活動長',
+        )
+        self.other_event = Event.objects.create(
+            event_id='115B-E002',
+            name='期末成發',
+            location='活動中心',
+            date=date(2026, 12, 20),
+            return_date=date(2026, 12, 21),
+            manager='器材長',
+        )
+        self.eq = Equipment.objects.create(
+            name='監聽喇叭',
+            brand_model='QSC K12.2',
+            category='音響',
+            status='正常',
+            total_quantity=4,
+            available_qty=2,
+            unit='顆',
+        )
+        self.record = EventEquipment.objects.create(
+            event=self.event,
+            equipment=self.eq,
+            checkout_qty=2,
+            checkin_qty=1,
+            remark='含電源線',
+        )
+        self.event_url = reverse('event_manage', kwargs={'event_id': self.event.event_id})
+
+    def test_event_manage_allows_renaming_event_id_and_preserves_records(self):
+        self.client.force_login(self.staff_user)
+        get_resp = self.client.get(self.event_url)
+        self.assertEqual(get_resp.status_code, 200)
+        html = get_resp.content.decode('utf-8')
+        self.assertNotIn('readonly', html.split('id="event_id_input"')[1].split('>')[0])
+
+        post_resp = self.client.post(self.event_url, {
+            'action': 'save_event',
+            'event_id': '115B-E999',
+            'name': '校慶音樂祭',
+            'location': '大禮堂',
+            'date': '2026-12-15',
+            'return_date': '2026-12-17',
+            'manager': '副社長',
+            'redirect_to': 'stay',
+        })
+        new_url = reverse('event_manage', kwargs={'event_id': '115B-E999'})
+        self.assertRedirects(post_resp, new_url)
+
+        self.event.refresh_from_db()
+        self.record.refresh_from_db()
+        self.eq.refresh_from_db()
+        self.assertEqual(self.event.event_id, '115B-E999')
+        self.assertEqual(self.event.name, '校慶音樂祭')
+        self.assertEqual(self.record.event_id, self.event.id)
+        self.assertEqual(self.record.checkout_qty, 2)
+        self.assertEqual(self.record.checkin_qty, 1)
+        self.assertEqual(self.eq.available_qty, 2)
+
+        export_resp = self.client.get(reverse('export_event_excel', kwargs={'event_id': '115B-E999'}))
+        self.assertEqual(export_resp.status_code, 200)
+        ws = openpyxl.load_workbook(BytesIO(export_resp.content)).active
+        self.assertEqual(ws['B1'].value, '115B-E999')
+
+    def test_event_id_validation_allows_unchanged_and_blocks_duplicate_or_slash(self):
+        self.client.force_login(self.staff_user)
+
+        same_resp = self.client.post(self.event_url, {
+            'action': 'save_event',
+            'event_id': self.event.event_id,
+            'name': '原編號更新',
+            'location': '演藝廳',
+            'date': '2026-12-15',
+            'return_date': '2026-12-16',
+            'manager': '活動長',
+            'redirect_to': 'stay',
+        })
+        self.assertRedirects(same_resp, self.event_url)
+        self.event.refresh_from_db()
+        self.assertEqual(self.event.name, '原編號更新')
+
+        dup_resp = self.client.post(self.event_url, {
+            'action': 'save_event',
+            'event_id': self.other_event.event_id,
+            'name': '嘗試撞號',
+            'location': '演藝廳',
+            'date': '2026-12-15',
+            'return_date': '2026-12-16',
+            'manager': '活動長',
+        })
+        self.assertRedirects(dup_resp, self.event_url)
+        self.event.refresh_from_db()
+        self.assertEqual(self.event.event_id, '115B-E001')
+
+        slash_edit_resp = self.client.post(self.event_url, {
+            'action': 'save_event',
+            'event_id': '115B/BAD',
+            'name': '含斜線編號',
+            'location': '演藝廳',
+            'date': '2026-12-15',
+            'return_date': '2026-12-16',
+            'manager': '活動長',
+        })
+        self.assertRedirects(slash_edit_resp, self.event_url)
+        self.event.refresh_from_db()
+        self.assertEqual(self.event.event_id, '115B-E001')
+
+        slash_new_resp = self.client.post(reverse('event_new'), {
+            'event_id': '115B/NEW',
+            'name': '新建斜線',
+            'location': '社辦',
+            'date': '2026-12-18',
+            'return_date': '2026-12-18',
+            'manager': '幹部',
+        })
+        self.assertEqual(slash_new_resp.status_code, 200)
+        self.assertFalse(Event.objects.filter(event_id='115B/NEW').exists())
+        msgs = [str(m) for m in get_messages(slash_new_resp.wsgi_request)]
+        self.assertTrue(any('斜線' in m for m in msgs))
+
+    def test_site_setting_singleton_and_url_validation(self):
+        cfg = SiteSetting.objects.create(
+            event_id_lookup_enabled=True,
+            event_id_lookup_label='查詢活動編號',
+            event_id_lookup_url='https://example.edu.tw/events-roster',
+            event_id_lookup_note='請依校方核定編號填寫',
+        )
+        self.assertEqual(cfg.pk, 1)
+
+        second = SiteSetting(
+            event_id_lookup_enabled=False,
+            event_id_lookup_url='https://example.edu.tw/other',
+        )
+        second.save()
+        self.assertEqual(SiteSetting.objects.count(), 1)
+        self.assertEqual(SiteSetting.get_solo().event_id_lookup_url, 'https://example.edu.tw/other')
+
+        factory = RequestFactory()
+        req = factory.get('/admin/')
+        req.user = self.staff_user
+        site_admin = SiteSettingAdmin(SiteSetting, django_admin.site)
+        self.assertFalse(site_admin.has_add_permission(req))
+        self.assertFalse(site_admin.has_delete_permission(req, cfg))
+
+        bad_js = SiteSetting(
+            event_id_lookup_enabled=True,
+            event_id_lookup_url='javascript:alert(1)',
+        )
+        with self.assertRaises(ValidationError):
+            bad_js.clean()
+
+        missing_url = SiteSetting(event_id_lookup_enabled=True, event_id_lookup_url='')
+        with self.assertRaises(ValidationError):
+            missing_url.clean()
+
+    def test_event_id_lookup_link_and_note_rendering_modes(self):
+        # 1. 學期交替尚未開放：關閉連結但顯示公告提示
+        SiteSetting.objects.create(
+            event_id_lookup_enabled=False,
+            event_id_lookup_label='學務處活動編號表',
+            event_id_lookup_url='https://example.edu.tw/events-roster',
+            event_id_lookup_note='本學期編號表待校方開放檢視後更新',
+        )
+        anon_resp = self.client.get(self.event_url)
+        self.assertEqual(anon_resp.status_code, 200)
+        self.assertNotIn('https://example.edu.tw/events-roster', anon_resp.content.decode('utf-8'))
+        self.assertContains(anon_resp, '本學期編號表待校方開放檢視後更新')
+
+        # 2. 開放查詢連結後：未登入預覽、登入編輯與建立活動皆顯示安全連結與提示
+        cfg = SiteSetting.get_solo()
+        cfg.event_id_lookup_enabled = True
+        cfg.save()
+
+        anon_enabled = self.client.get(self.event_url)
+        anon_html = anon_enabled.content.decode('utf-8')
+        self.assertIn('href="https://example.edu.tw/events-roster"', anon_html)
+        self.assertIn('學務處活動編號表', anon_html)
+        self.assertIn('rel="noopener noreferrer"', anon_html)
+
+        self.client.force_login(self.staff_user)
+        for url in [self.event_url, reverse('event_new')]:
+            auth_resp = self.client.get(url)
+            self.assertEqual(auth_resp.status_code, 200)
+            auth_html = auth_resp.content.decode('utf-8')
+            self.assertIn('href="https://example.edu.tw/events-roster"', auth_html)
+            self.assertIn('學務處活動編號表', auth_html)
+            self.assertIn('本學期編號表待校方開放檢視後更新', auth_html)
+
+        # 3. 防禦即使資料庫直接被寫入非 http(s) 協議網址也不得輸出
+        SiteSetting.objects.filter(pk=1).update(event_id_lookup_url='javascript:alert(1)')
+        xss_resp = self.client.get(self.event_url)
+        self.assertNotIn('javascript:alert(1)', xss_resp.content.decode('utf-8'))
+
+    def test_version_watcher_mode1_and_scroll_hint_right_end_assets(self):
+        self.client.force_login(self.staff_user)
+        ajax_resp = self.client.post(
+            self.event_url,
+            {
+                'action': 'update_row',
+                'record_id': str(self.record.id),
+                'checkin_qty': '2',
+                'remark': '全部歸還',
+            },
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+        self.assertEqual(ajax_resp.status_code, 200)
+        self.assertEqual(ajax_resp.json()['version'], settings.APP_VERSION)
+
+        main_js = (settings.BASE_DIR / 'static' / 'js' / 'main.js').read_text(encoding='utf-8')
+        self.assertIn('balance_version_last_check_ts', main_js)
+        self.assertIn('12 * 60 * 60 * 1000', main_js)
+        self.assertIn('notifyServerAppVersion', main_js)
+        self.assertIn('is-at-end', main_js)
+
+        style_css = (settings.BASE_DIR / 'static' / 'css' / 'style.css').read_text(encoding='utf-8')
+        self.assertIn('.mobile-scroll-hint.is-at-end', style_css)
+        self.assertIn('scrollHintNudge', style_css)
+
+    def test_admin_templates_include_favicon_custom_assets_and_wider_datalist(self):
+        login_resp = self.client.get('/admin/login/')
+        self.assertEqual(login_resp.status_code, 200)
+        login_html = login_resp.content.decode('utf-8')
+        self.assertIn('favicon.ico', login_html)
+        self.assertIn('admin_custom.css', login_html)
+        self.assertIn('admin_custom.js', login_html)
+        self.assertIn('Balance 器材管理後台', login_html)
+
+        self.client.force_login(self.staff_user)
+        add_eq_resp = self.client.get('/admin/inventory/equipment/add/')
+        self.assertEqual(add_eq_resp.status_code, 200)
+        add_eq_html = add_eq_resp.content.decode('utf-8')
+        self.assertIn('favicon.ico', add_eq_html)
+        self.assertIn('admin_custom.css', add_eq_html)
+        self.assertIn('admin_custom.js', add_eq_html)
+
+        widget_html = DatalistWidget(datalist=['台', '支']).render('unit', '台')
+        self.assertIn('width: 90px;', widget_html)
+        self.assertNotIn('width: 35px;', widget_html)
+
+        admin_css = (settings.BASE_DIR / 'static' / 'css' / 'admin_custom.css').read_text(encoding='utf-8')
+        self.assertIn(':where(:not(', admin_css)
+        self.assertIn('#ff6b6b', admin_css)
+        self.assertIn('.form-row ul.errorlist ~', admin_css)
+        self.assertIn('.errors select', admin_css)
+        self.assertIn('.errors textarea', admin_css)
+        self.assertIn('.login #site-name', admin_css)
+
+        style_css = (settings.BASE_DIR / 'static' / 'css' / 'style.css').read_text(encoding='utf-8')
+        self.assertIn('orientation: landscape', style_css)
+        self.assertIn('.equipment-topbar-actions', style_css)
+        self.assertIn('flex-wrap: wrap', style_css)
