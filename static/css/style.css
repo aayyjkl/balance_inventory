@@ -330,6 +330,24 @@ body {
     }
 }
 /* --- 動態橫向滑動篩選列與提示 (依實際內容溢出決定顯示，不限寬度斷點) --- */
+@keyframes scrollHintNudge {
+    0%, 100% {
+        transform: translateX(0);
+    }
+    50% {
+        transform: translateX(3px);
+    }
+}
+
+@keyframes scrollHintNudgeEnd {
+    0%, 100% {
+        transform: translateX(0);
+    }
+    50% {
+        transform: translateX(-3px);
+    }
+}
+
 .mobile-scroll-hint {
     display: none;
     font-size: 0.78rem;
@@ -338,11 +356,13 @@ body {
     line-height: 1.3;
     user-select: none;
     pointer-events: none;
-    transition: opacity 0.25s ease, visibility 0.25s ease;
+    transition: opacity 0.28s ease 0s, visibility 0.28s ease 0s;
 }
 
 .mobile-scroll-hint i {
+    display: inline-block;
     color: #0d6efd;
+    animation: scrollHintNudge 1.6s ease-in-out infinite;
 }
 
 .mobile-scroll-hint.is-overflowing {
@@ -353,6 +373,29 @@ body {
 .mobile-scroll-hint.is-overflowing.is-scrolled {
     opacity: 0;
     visibility: hidden;
+    transition: opacity 0.32s ease 0.28s, visibility 0.32s ease 0.28s;
+}
+
+.mobile-scroll-hint.is-at-end {
+    justify-content: flex-end;
+    margin-left: auto;
+    text-align: right;
+}
+
+.mobile-scroll-hint.is-at-end i {
+    animation-name: scrollHintNudgeEnd;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .mobile-scroll-hint,
+    .mobile-scroll-hint.is-overflowing.is-scrolled {
+        transition: none;
+    }
+
+    .mobile-scroll-hint i,
+    .mobile-scroll-hint.is-at-end i {
+        animation: none;
+    }
 }
 
 @media (max-width: 991.98px) {
@@ -473,19 +516,7 @@ body {
         width: 100%;
     }
 
-    .equipment-topbar-actions {
-        width: 100%;
-        align-items: stretch !important;
-    }
-
     .equipment-topbar-head {
-        width: 100%;
-    }
-
-    .equipment-topbar-status,
-    .equipment-topbar-category,
-    .equipment-topbar-sort,
-    .equipment-topbar-actions > a {
         width: 100%;
     }
 
@@ -496,11 +527,6 @@ body {
     .equipment-topbar-view .btn-group .btn {
         min-height: 40px !important;
         padding: 0.35rem 0.75rem !important;
-    }
-
-    .equipment-topbar-sort .form-select {
-        width: 100%;
-        min-width: 0;
     }
 
     .equipment-topbar-controls .form-select {
@@ -714,6 +740,94 @@ body {
     /* 5. 儀表板卡片大字化 */
     .stat-card .display-5 { font-size: 2.5rem !important; }
     .stat-card h6 { font-size: 1.1rem !important; }
+}
+
+/* 手機直式維持分類／狀態／排序／管理器材垂直排列 */
+@media (max-width: 767.98px) and (orientation: portrait) {
+    .equipment-topbar-actions {
+        width: 100%;
+        align-items: stretch !important;
+    }
+
+    .equipment-topbar-status,
+    .equipment-topbar-category,
+    .equipment-topbar-sort,
+    .equipment-topbar-actions > a {
+        width: 100%;
+    }
+
+    .equipment-topbar-sort .form-select {
+        width: 100%;
+        min-width: 0;
+    }
+}
+
+/* 手機橫向與平板／電腦以上：分類、狀態、排序、管理器材排成一列並可依寬度自動換行 */
+@media (min-width: 768px), (max-width: 767.98px) and (orientation: landscape) {
+    .equipment-topbar-actions {
+        display: flex !important;
+        flex-direction: row !important;
+        flex-wrap: wrap !important;
+        align-items: center !important;
+        width: auto;
+        gap: 0.5rem 0.75rem !important;
+    }
+
+    .equipment-topbar-category,
+    .equipment-topbar-status,
+    .equipment-topbar-sort,
+    .equipment-topbar-actions > a {
+        width: auto !important;
+        max-width: 100%;
+        flex: 0 1 auto;
+    }
+
+    .equipment-topbar-category,
+    .equipment-topbar-status {
+        flex-wrap: nowrap !important;
+    }
+
+    .equipment-topbar-category .equipment-topbar-chipgroup.mobile-scroll-x,
+    .equipment-topbar-status .equipment-topbar-chipgroup.mobile-scroll-x {
+        width: auto !important;
+        flex: 0 1 auto;
+        min-width: 0;
+        padding-bottom: 0 !important;
+        gap: 0.375rem !important;
+    }
+}
+
+@media (min-width: 768px) and (max-width: 991.98px), (max-width: 767.98px) and (orientation: landscape) {
+    .equipment-topbar-actions .f-filter-label {
+        font-size: 0.875rem !important;
+        margin-right: 0 !important;
+    }
+
+    .equipment-topbar-chipgroup .btn,
+    .equipment-topbar-chipgroup .btn-sm {
+        min-height: 34px !important;
+        padding: 0.25rem 0.65rem !important;
+        font-size: 0.875rem !important;
+        border-radius: 0.375rem !important;
+    }
+
+    .equipment-topbar-sort .form-select {
+        width: auto !important;
+        min-width: 220px;
+        max-width: 100%;
+        min-height: 36px !important;
+        padding: 0.3rem 2rem 0.3rem 0.65rem !important;
+        font-size: 0.875rem !important;
+        border-radius: 0.375rem !important;
+    }
+
+    .equipment-topbar-actions > a.btn {
+        width: auto !important;
+        min-height: 36px !important;
+        padding: 0.35rem 0.85rem !important;
+        font-size: 0.875rem !important;
+        border-radius: 0.375rem !important;
+    }
 }
 /* ==========================================================================
    🛠️ 全域防破版修復 (解決長網址、長標題超出範圍的問題)

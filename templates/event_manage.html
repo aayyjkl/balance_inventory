@@ -31,7 +31,17 @@
                 {% if is_readonly_preview %}
                 <dl class="row mb-3 small event-readonly-meta">
                     <dt class="col-4 text-muted">活動編號</dt>
-                    <dd class="col-8 fw-bold text-primary">{{ event.event_id }}</dd>
+                    <dd class="col-8 fw-bold text-primary">
+                        <div>{{ event.event_id }}</div>
+                        {% if event_id_lookup_url %}
+                        <a href="{{ event_id_lookup_url }}" target="_blank" rel="noopener noreferrer" class="small fw-semibold text-decoration-none d-inline-block mt-1">
+                            <i class="bi bi-search me-1"></i>{{ event_id_lookup_label }}<i class="bi bi-box-arrow-up-right ms-1"></i>
+                        </a>
+                        {% endif %}
+                        {% if event_id_lookup_note %}
+                        <div class="small fw-normal text-muted mt-1"><i class="bi bi-info-circle me-1"></i>{{ event_id_lookup_note }}</div>
+                        {% endif %}
+                    </dd>
 
                     <dt class="col-4 text-muted">活動名稱</dt>
                     <dd class="col-8 fw-bold text-dark">{{ event.name }}</dd>
@@ -63,12 +73,25 @@
                     {% endif %}
                     
                     <div class="mb-3">
-                        <label class="fw-bold">活動編號 <span class="text-danger">*</span></label>
-                        <input type="text" id="event_id_input" name="event_id" class="form-control" placeholder="例：114B-L0106" 
+                        <div class="d-flex flex-wrap justify-content-between align-items-baseline gap-1 mb-1">
+                            <label for="event_id_input" class="fw-bold mb-0">活動編號 <span class="text-danger">*</span></label>
+                            {% if event_id_lookup_url %}
+                            <a href="{{ event_id_lookup_url }}" target="_blank" rel="noopener noreferrer" class="small fw-semibold text-decoration-none">
+                                <i class="bi bi-search me-1"></i>{{ event_id_lookup_label }}<i class="bi bi-box-arrow-up-right ms-1"></i>
+                            </a>
+                            {% endif %}
+                        </div>
+                        <input type="text" id="event_id_input" name="event_id" class="form-control" maxlength="50" placeholder="例：114B-L0106" 
                                value="{% if event %}{{ event.event_id }}{% else %}{{ wizard_data.event_id|default_if_none:'' }}{% endif %}" 
-                               required {% if event %}readonly{% endif %}>
+                               required>
+                        {% if event_id_lookup_note %}
+                        <div class="form-text small text-muted mt-1"><i class="bi bi-info-circle me-1"></i>{{ event_id_lookup_note }}</div>
+                        {% endif %}
                         <div id="duplicate-warning" class="text-danger small fw-bold mt-1 d-none">
                             <i class="bi bi-exclamation-triangle-fill"></i> 錯誤：此活動編號已存在，請更換編號！
+                        </div>
+                        <div id="slash-warning" class="text-danger small fw-bold mt-1 d-none">
+                            <i class="bi bi-exclamation-triangle-fill"></i> 錯誤：活動編號不可包含斜線「/」字元！
                         </div>
                     </div>
                     <div class="mb-3">
@@ -199,7 +222,7 @@
             </div>
             <div class="card-body bg-white">
                 <div class="mb-3 pb-2 border-bottom">
-                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-1 mb-2 mb-md-0 d-md-inline-flex me-md-2">
+                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-1 mb-2 mb-lg-0 d-lg-inline-flex me-lg-2">
                         <span class="text-muted small fw-bold"><i class="bi bi-funnel-fill"></i> 分類過濾：</span>
                         <span class="mobile-scroll-hint" data-scroll-for="evCatFilterChips" aria-hidden="true">
                             <i class="bi bi-arrow-left-right me-1"></i>可左右滑動篩選
@@ -504,6 +527,7 @@ document.addEventListener('DOMContentLoaded', function() {
     const existingIds = JSON.parse(document.getElementById('existing-ids-data').textContent || "[]");
     const eventIdInput = document.getElementById('event_id_input');
     const duplicateWarning = document.getElementById('duplicate-warning');
+    const slashWarning = document.getElementById('slash-warning');
     const btnSave = document.getElementById('btn-save');
     const btnSaveHome = document.getElementById('btn-save-home');
     const dateOutElem = document.getElementById('dateOut');
@@ -534,18 +558,17 @@ document.addEventListener('DOMContentLoaded', function() {
     let activePreviewId = null;
     const selectedEquipments = new Map();
 
-    // 💡 防呆：即時檢查活動編號是否重複
+    // 💡 防呆：即時檢查活動編號是否重複或包含不允許之斜線字元
     if (eventIdInput) {
         eventIdInput.addEventListener('input', function() {
-            if (existingIds.includes(this.value.trim())) {
-                if (duplicateWarning) duplicateWarning.classList.remove('d-none');
-                if (btnSave) btnSave.disabled = true;
-                if (btnSaveHome) btnSaveHome.disabled = true;
-            } else {
-                if (duplicateWarning) duplicateWarning.classList.add('d-none');
-                if (btnSave) btnSave.disabled = false;
-                if (btnSaveHome) btnSaveHome.disabled = false;
-            }
+            const val = this.value.trim();
+            const isDuplicate = existingIds.includes(val);
+            const hasSlash = val.includes('/');
+            if (duplicateWarning) duplicateWarning.classList.toggle('d-none', !isDuplicate);
+            if (slashWarning) slashWarning.classList.toggle('d-none', !hasSlash);
+            const hasError = isDuplicate || hasSlash;
+            if (btnSave) btnSave.disabled = hasError;
+            if (btnSaveHome) btnSaveHome.disabled = hasError;
         });
     }
 
@@ -1197,7 +1220,11 @@ function triggerRowSave(recId) {
         keepalive: true 
     }).then(response => {
         if (response.ok) {
-            console.log(`器材 ID ${recId} 點收已自動儲存`);
+            return response.json().then(data => {
+                if (data && data.version && typeof window.notifyServerAppVersion === 'function') {
+                    window.notifyServerAppVersion(data.version);
+                }
+            }).catch(() => {});
         }
     }).catch(error => console.error('儲存失敗:', error));
 }

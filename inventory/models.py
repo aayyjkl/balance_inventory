@@ -1,6 +1,8 @@
 import os
 import re  # 💡 新增這行：匯入正則表達式模組
 import uuid
+from urllib.parse import urlparse
+from django.core.exceptions import ValidationError
 from django.db.models.signals import post_delete, pre_save
 from django.dispatch import receiver
 from django.db import models
@@ -180,6 +182,67 @@ class EventEquipment(models.Model):
         
     class Meta:
         unique_together = ('event', 'equipment')
+
+
+class SiteSetting(models.Model):
+    """全站單例系統參數設定（固定 pk=1），供各社團或管理單位免改程式碼維護外部查詢連結。"""
+    event_id_lookup_enabled = models.BooleanField(
+        '開放活動編號查詢連結',
+        default=False,
+        help_text='勾選並填妥下方查詢網址後，將於活動建立、編輯與預覽頁面的「活動編號」旁顯示查詢超連結；學期初等待校方開放檢視前可先取消勾選。',
+    )
+    event_id_lookup_label = models.CharField(
+        '查詢連結顯示文字',
+        max_length=50,
+        default='查詢活動編號',
+        blank=True,
+        help_text='留白時預設顯示「查詢活動編號」，各社團或單位可依需求自訂名稱。',
+    )
+    event_id_lookup_url = models.URLField(
+        '活動編號查詢網址',
+        max_length=500,
+        blank=True,
+        default='',
+        help_text='請輸入以 http:// 或 https:// 開頭的完整網址。',
+    )
+    event_id_lookup_note = models.CharField(
+        '活動編號填寫提示／公告',
+        max_length=150,
+        blank=True,
+        default='',
+        help_text='選填；可填寫編號格式提醒，或於學期交替等待校方開放期間填寫公告說明。',
+    )
+
+    class Meta:
+        verbose_name = '系統參數設定'
+        verbose_name_plural = '系統參數設定'
+
+    def __str__(self):
+        return '系統參數設定'
+
+    def clean(self):
+        super().clean()
+        self.event_id_lookup_label = (self.event_id_lookup_label or '').strip()
+        self.event_id_lookup_url = (self.event_id_lookup_url or '').strip()
+        self.event_id_lookup_note = (self.event_id_lookup_note or '').strip()
+
+        if self.event_id_lookup_url:
+            parsed = urlparse(self.event_id_lookup_url)
+            if parsed.scheme.lower() not in ('http', 'https') or not parsed.netloc:
+                raise ValidationError({'event_id_lookup_url': '查詢網址必須以 http:// 或 https:// 開頭。'})
+
+        if self.event_id_lookup_enabled and not self.event_id_lookup_url:
+            raise ValidationError({'event_id_lookup_url': '已勾選「開放活動編號查詢連結」，請填寫有效的查詢網址。'})
+
+    def save(self, *args, **kwargs):
+        self.pk = 1
+        super().save(*args, **kwargs)
+
+    @classmethod
+    def get_solo(cls):
+        """取得系統參數單例；若資料表尚未建立資料則回傳未啟用的記憶體預設實例。"""
+        obj = cls.objects.filter(pk=1).first()
+        return obj if obj is not None else cls(pk=1)
 # ==========================================
 # 💡 自動刪除硬碟實體照片的 Signal 攔截器 (已移除原先 photo 的攔截器)
 # ==========================================
